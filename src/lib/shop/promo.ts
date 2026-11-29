@@ -3,7 +3,7 @@
 
 export const SHOP_PROMO_DISMISS_KEY = 'fpl_shop_promo_dismissed_v1'
 
-/** Public product image for /shop link previews (Shopify CDN, Falcon PL Chest Logo Tee, black). */
+/** Public product image for /shop link previews (Shopify CDN, Falcon FPL Chest Logo Tee, black). */
 export const SHOP_OG_IMAGE =
   'https://cdn.shopify.com/s/files/1/1116/3110/6373/files/unisex-staple-t-shirt-black-front-6b01dec48ad46.jpg'
 
