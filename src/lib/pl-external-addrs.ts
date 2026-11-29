@@ -1,17 +1,89 @@
 // Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
 /**
  * Publish Multi-chain receive addresses onto Falcon PL Account.external_addrs
- * (v2.10+ SetExternalAddrs). Complements the off-chain walletd name-set-addrs
- * store used by /api/wallet/name and the tBTC faucet name resolver.
+ * (v2.10+ SetExternalAddrs). The on-chain map is the only source native
+ * send-by-name and the faucet trust; the off-chain walletd name store no
+ * longer takes or serves links (see docs/ONCHAIN-MULTICHAIN-LINKS.md).
  *
- * Product path: auto-publish BTC on first wallet unlock when on-chain
- * external_addrs.btc is empty — see docs/BTC4-EXTERNAL-ADDRS-FIXPLAN.md.
+ * Product path: on first wallet unlock publish every Multi-chain address
+ * (btc, eth, bnb, xrp) whose on-chain link is missing or differs.
  */
 
 import { signPlSetExternalAddr, type SignedPlTx } from '@/lib/pl-wallet-sign'
 import type { NetworkKey } from '@/lib/networks'
 
 export type ExternalAddrMap = Partial<Record<'btc' | 'eth' | 'bnb' | 'xrp', string>>
+
+/** Chains a Falcon wallet links on-chain, in publish order. */
+export const ONCHAIN_LINK_CHAINS = ['btc', 'eth', 'bnb', 'xrp'] as const
+export type LinkChain = (typeof ONCHAIN_LINK_CHAINS)[number]
+
+/** Multi-chain receive addresses this wallet holds, keyed by on-chain chain id. */
+export function localExternalAddrs(w: {
+  btcAddress?: string | null
+  evmAddress?: string | null
+  xrplClassicAddress?: string | null
+}): ExternalAddrMap {
+  const out: ExternalAddrMap = {}
+  const btc = w.btcAddress?.trim()
+  const evm = w.evmAddress?.trim()
+  const xrp = w.xrplClassicAddress?.trim()
+  if (btc) out.btc = btc
+  if (evm) {
+    out.eth = evm
+    out.bnb = evm
+  }
+  if (xrp) out.xrp = xrp
+  return out
+}
+
+/** Chains whose on-ledger link is missing or differs from `local`. */
+export function missingOnChainLinks(
+  local: ExternalAddrMap,
+  already?: Record<string, string> | null,
+): ExternalAddrMap {
+  const out: ExternalAddrMap = {}
+  for (const chain of ONCHAIN_LINK_CHAINS) {
+    const want = local[chain]?.trim()
+    if (!want) continue
+    const have = already?.[chain]?.trim()
+    if (!have || have !== want) out[chain] = want
+  }
+  return out
+}
+
+/**
+ * On-chain link to use for a native send of `asset` (USDC rides on the eth
+ * address; BNB falls back to the eth link, which is the same EVM key). Only
+ * on-chain `external_addrs` may be passed in.
+ */
+export function onChainLinkForAsset(
+  asset: string,
+  onChain?: Record<string, string> | null,
+): { chain: LinkChain; address: string } | null {
+  const a = asset.toLowerCase()
+  const pick = (chain: LinkChain) => {
+    const v = onChain?.[chain]?.trim()
+    return v ? { chain, address: v } : null
+  }
+  if (a === 'btc') return pick('btc')
+  if (a === 'xrp') return pick('xrp')
+  if (a === 'bnb') return pick('bnb') ?? pick('eth')
+  if (a === 'eth' || a === 'usdc') return pick('eth')
+  return null
+}
+
+/** Thrown when a multi-chain publish stops part-way; `published` already sealed or pending. */
+export class LinkPublishError extends Error {
+  constructor(
+    message: string,
+    readonly chain: string,
+    readonly published: Array<{ chain: string; address: string; txId: string }>,
+  ) {
+    super(message)
+    this.name = 'LinkPublishError'
+  }
+}
 
 async function submitSigned(tx: SignedPlTx, networkKey: NetworkKey): Promise<{ txId: string }> {
   const res = await fetch('/api/wallet/submit', {
@@ -72,14 +144,25 @@ export async function publishExternalAddrsOnChain(opts: {
       networkId: opts.networkId,
       falconSecret: opts.falconSecret,
     })
-    const { txId } = await submitSigned(signed, opts.networkKey)
+    let txId: string
+    try {
+      ;({ txId } = await submitSigned(signed, opts.networkKey))
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e)
+      const done = published.map((p) => p.chain.toUpperCase()).join(', ')
+      throw new LinkPublishError(
+        `${chain.toUpperCase()} link failed: ${why}${done ? ` (already linked: ${done})` : ''}`,
+        chain,
+        published,
+      )
+    }
     published.push({ chain, address, txId })
     seq += 1
   }
   return { published, nextSequence: seq }
 }
 
-/** BTC-only publish used on first unlock (eth/bnb/xrp deferred). */
+/** BTC-only publish (kept for callers that link BTC alone; the wallet links every chain). */
 export async function publishBtcExternalAddrOnChain(opts: {
   account: string
   falconSecret: string

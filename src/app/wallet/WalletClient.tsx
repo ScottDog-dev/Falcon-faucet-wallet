@@ -60,8 +60,11 @@ import {
 } from '@/lib/wallet-sign-client'
 import { signPlAssetPay, signPlClaim, signPlPay, signPlPayToKey } from '@/lib/pl-wallet-sign'
 import {
+  localExternalAddrs,
+  missingOnChainLinks,
   needsOnChainBtcLink,
-  publishBtcExternalAddrOnChain,
+  onChainLinkForAsset,
+  publishExternalAddrsOnChain,
 } from '@/lib/pl-external-addrs'
 import { isDestinationKeyBound, isOwnLinkedVault, isPayToKeyUnsupported, keyCommitHash } from '@/lib/vault-activation'
 import { loadPrimaryVault } from '@/lib/vault-store'
@@ -166,10 +169,10 @@ import {
   sendBnbTestnet,
 } from '@/lib/native-chain-balances'
 import {
+  provisionMultiChainWallets,
   createBtcWalletForPasskey,
   encryptBtcKeyForPasskey,
   hasBtcWallet,
-  provisionBtcWalletForStoredWallet,
 } from '@/lib/create-btc-wallet'
 import {
   createXrplClassicWalletForPasskey,
@@ -490,10 +493,12 @@ export default function WalletPage() {
     chainKey: 'btc' | 'eth' | 'xrp'
     address?: string
   }>({ status: 'idle', name: '', chainKey: 'btc' })
-  const syncedExternalAddrsRef = useRef<string>('')
-  /** Session gate for auto on-chain BTC link (first unlock). */
-  const btcOnChainLinkRef = useRef<'idle' | 'running' | 'done' | 'deferred'>('idle')
-  const [btcOnChainLinkNote, setBtcOnChainLinkNote] = useState<string | null>(null)
+  /**
+   * Session gate for the on-chain multi-chain link (first unlock). Keyed by the
+   * wallet's local addresses so new keys (provisioned later) get linked too.
+   */
+  const onChainLinkRef = useRef<{ key: string; state: 'running' | 'done' | 'deferred' } | null>(null)
+  const [onChainLinkNote, setOnChainLinkNote] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null)
 
 
   // Account name (AccountNames amendment)
@@ -685,11 +690,8 @@ export default function WalletPage() {
       const next = { ...wallet, nameActivated: true }
       void saveWallet(next)
       setWallet(next)
-      const externalAddrs: Record<string, string> = {
-        ...(wallet.btcAddress ? { btc: wallet.btcAddress } : {}),
-        ...(wallet.evmAddress ? { eth: wallet.evmAddress, bnb: wallet.evmAddress } : {}),
-        ...(wallet.xrplClassicAddress ? { xrp: wallet.xrplClassicAddress } : {}),
-      }
+      // Off-chain name record only (reservation -> activated). Multi-chain
+      // links are never sent here any more: they live on-chain only.
       void fetch('/api/wallet/name', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -697,125 +699,90 @@ export default function WalletPage() {
           action: 'activate',
           name: wallet.accountName,
           publicKey: wallet.publicKey,
-          ...(Object.keys(externalAddrs).length > 0 ? { externalAddrs } : {}),
         }),
-      }).catch(() => {
-        /* best-effort sync to reservation store */
+      }).catch((e) => {
+        console.warn('name activate sync failed', e)
       })
     }
   }, [wallet, account])
 
-  // Sync linked Multi-chain addresses (BTC, ETH/BNB, XRP) to the Falcon PL account name
-  useEffect(() => {
-    if (!wallet?.accountName || !wallet?.publicKey) return
-    const externalAddrs: Record<string, string> = {
-      ...(wallet.btcAddress ? { btc: wallet.btcAddress } : {}),
-      ...(wallet.evmAddress ? { eth: wallet.evmAddress, bnb: wallet.evmAddress } : {}),
-      ...(wallet.xrplClassicAddress ? { xrp: wallet.xrplClassicAddress } : {}),
-    }
-    if (Object.keys(externalAddrs).length === 0) return
-    const syncKey = `${wallet.accountName}|${wallet.btcAddress || ''}|${wallet.evmAddress || ''}|${wallet.xrplClassicAddress || ''}`
-    if (syncedExternalAddrsRef.current === syncKey) return
-    syncedExternalAddrsRef.current = syncKey
-    void fetch('/api/wallet/name', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'set-addrs',
-        name: wallet.accountName,
-        publicKey: wallet.publicKey,
-        externalAddrs,
-      }),
-    }).catch(() => {
-      /* best-effort multi-chain address link */
-    })
-  }, [wallet?.accountName, wallet?.publicKey, wallet?.btcAddress, wallet?.evmAddress, wallet?.xrplClassicAddress])
+  /** Stable dependency for the on-chain links (the account object changes every poll). */
+  const onChainAddrsKey = JSON.stringify(account?.externalAddrs ?? {})
 
   /**
-   * First unlock: if Multi-chain BTC exists but on-ledger external_addrs.btc is empty,
-   * prompt passkey once and publish SetExternalAddrs (BTC-only). name-set-addrs stays
-   * the off-chain fast path (effect above).
+   * First unlock: publish every Multi-chain address (btc, eth, bnb, xrp) whose
+   * on-ledger external_addrs link is missing or differs. One passkey prompt,
+   * one SetExternalAddrs tx per chain. Failures are shown, never swallowed.
+   * On-chain links are the only ones native send-by-name and the faucet use.
    */
   useEffect(() => {
     if (view !== 'dashboard' || !wallet || busy) return
     if (network.networkId !== 2300) return
     if (!account?.exists) return
-    if (!hasBtcWallet(wallet) || !wallet.btcAddress) return
-    if (!needsOnChainBtcLink(wallet.btcAddress, account.externalAddrs)) {
-      btcOnChainLinkRef.current = 'done'
+    const local = localExternalAddrs(wallet)
+    const missing = missingOnChainLinks(local, account.externalAddrs)
+    const key = JSON.stringify(local)
+    if (Object.keys(missing).length === 0) {
+      onChainLinkRef.current = { key, state: 'done' }
       return
     }
-    if (btcOnChainLinkRef.current !== 'idle') return
-    btcOnChainLinkRef.current = 'running'
+    if (onChainLinkRef.current?.key === key) return
+    onChainLinkRef.current = { key, state: 'running' }
     const id = plAccountId(wallet)
-    const btcAddress = wallet.btcAddress
     const already = account.externalAddrs
-    let cancelled = false
+    const chains = Object.keys(missing).map((c) => c.toUpperCase()).join(', ')
+    // Runs to completion even if the effect re-fires (account polls): the
+    // session gate above stops a second prompt, and aborting mid-flight would
+    // leave the gate stuck on 'running'.
     void (async () => {
-      setBtcOnChainLinkNote('Linking Testnet4 BTC receive address on Falcon PL…')
+      setOnChainLinkNote({ kind: 'info', text: `Linking ${chains} receive addresses on Falcon PL…` })
       try {
         const { keyBytes } = await authenticatePasskey(wallet.credentialId, wallet.hasPrf)
-        if (cancelled) return
         const falconSecret = await decryptSeed(wallet.encrypted, keyBytes)
         const seq = await fetchSequenceInfo(id, networkKey)
         if (!seq.exists) {
-          btcOnChainLinkRef.current = 'deferred'
-          setBtcOnChainLinkNote(null)
+          onChainLinkRef.current = { key, state: 'deferred' }
+          setOnChainLinkNote(null)
           return
         }
-        const out = await publishBtcExternalAddrOnChain({
+        const out = await publishExternalAddrsOnChain({
           account: id,
           falconSecret,
           sequence: seq.sequence,
-          btcAddress,
+          addrs: missing,
           networkKey,
           networkId: network.networkId,
           already,
         })
-        if (cancelled) return
-        if (out.published) {
-          setBtcOnChainLinkNote('Testnet4 BTC linked on Falcon PL for faucet / name sends.')
-          btcOnChainLinkRef.current = 'done'
+        onChainLinkRef.current = { key, state: 'done' }
+        if (out.published.length > 0) {
+          setOnChainLinkNote({
+            kind: 'ok',
+            text: `${out.published.map((p) => p.chain.toUpperCase()).join(', ')} linked on Falcon PL — anyone can now send these to ${wallet.accountName || id} by name.`,
+          })
           await refreshBalance(id)
-          // Keep off-chain name store in sync (fast path for faucet while mempool seals).
-          if (wallet.accountName && wallet.publicKey) {
-            void fetch('/api/wallet/name', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'set-addrs',
-                name: wallet.accountName,
-                publicKey: wallet.publicKey,
-                externalAddrs: { btc: btcAddress },
-              }),
-            }).catch(() => {})
-          }
         } else {
-          btcOnChainLinkRef.current = 'done'
-          setBtcOnChainLinkNote(null)
+          setOnChainLinkNote(null)
         }
       } catch (e: unknown) {
-        if (cancelled) return
         // Do not loop passkey prompts this session (user cancel / fee / node blip).
-        btcOnChainLinkRef.current = 'deferred'
-        const msg = e instanceof Error ? e.message : 'BTC on-chain link deferred'
-        setBtcOnChainLinkNote(
-          /cancel|not allowed|abort/i.test(msg)
-            ? 'BTC on-chain link skipped this session — unlock again later (send/claim) to retry.'
-            : `BTC on-chain link deferred: ${msg}`,
-        )
+        onChainLinkRef.current = { key, state: 'deferred' }
+        const msg = e instanceof Error ? e.message : 'link failed'
+        setOnChainLinkNote({
+          kind: 'err',
+          text: /cancel|not allowed|abort/i.test(msg)
+            ? `Multi-chain addresses are NOT linked yet (${chains}). People cannot send you native BTC/ETH/USDC by name until you unlock again (send/claim) to link them.`
+            : `Could not link ${chains} on Falcon PL: ${msg}. People cannot send you these by name until this succeeds — unlock again (send/claim) to retry.`,
+        })
       }
     })()
-    return () => {
-      cancelled = true
-    }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: keyed on the listed values only; the omitted props/derived values are stable per wallet or would re-fire the poll every render
   }, [
     view,
     wallet,
     busy,
     account?.exists,
-    account?.externalAddrs?.btc,
+    onChainAddrsKey,
     network.networkId,
     networkKey,
     refreshBalance,
@@ -846,9 +813,10 @@ export default function WalletPage() {
     const timer = setTimeout(() => {
       void fetch(`/api/wallet/name?name=${encodeURIComponent(norm)}`, { cache: 'no-store' })
         .then(async (r) => {
+          // `externalAddrs` from /api/wallet/name is on-chain only.
           const d = (await r.json()) as { externalAddrs?: Record<string, string> }
           if (cancelled) return
-          const linked = d.externalAddrs?.[chainKey]?.trim()
+          const linked = onChainLinkForAsset(sendAsset, d.externalAddrs)?.address
           if (linked) {
             setNativeNameLookup({ status: 'found', name: norm, chainKey, address: linked })
           } else {
@@ -975,14 +943,26 @@ export default function WalletPage() {
     return () => { cancelled = true }
   }, [walletSection, wallet?.evmAddress, wallet?.btcAddress, wallet?.xrplClassicAddress, bridgeCfg, wallet, nativeRefreshKey])
 
-  // Auto-provision missing BTC deposit key (same passkey vault) as soon as
-  // the dashboard is up — not only after opening Multi-chain / Bridge.
+  // Auto-provision missing multi-chain keys (EVM, BTC, classic XRPL; same
+  // passkey vault) for restored / older wallets as soon as the dashboard is
+  // up, so every Falcon wallet can link them on-chain. Once per session; the
+  // Sepolia bridge auto-repair below runs first when the EVM key is missing.
+  const multiChainProvisionRef = useRef(false)
   useEffect(() => {
-    if (!wallet || hasBtcWallet(wallet) || busy || view !== 'dashboard') return
-    void provisionBtcWalletForStoredWallet(wallet)
+    if (!wallet || busy || view !== 'dashboard' || bridgeMissing) return
+    if (multiChainProvisionRef.current) return
+    if (wallet.evmAddress && wallet.evmEncrypted && hasBtcWallet(wallet) && hasXrplClassicWallet(wallet)) return
+    multiChainProvisionRef.current = true
+    void provisionMultiChainWallets(wallet)
       .then((w) => setWallet(w))
-      .catch(() => { /* user can retry from Bridge → BTC */ })
-  }, [wallet, view, busy])
+      .catch((e: unknown) => {
+        const msg = e instanceof Error ? e.message : String(e)
+        setOnChainLinkNote({
+          kind: 'err',
+          text: `Could not create your multi-chain (BTC/ETH/XRP) keys: ${msg}. Open Multi-chain to retry; until then people cannot send you native coins by name.`,
+        })
+      })
+  }, [wallet, view, busy, bridgeMissing])
 
   // Auto-provision classic XRPL (secp/ed25519) multi-chain XRP
   useEffect(() => {
@@ -1630,61 +1610,58 @@ export default function WalletPage() {
   }
 
   /**
-   * Opportunistic on-chain BTC link when falcon_secret is already unlocked
-   * (send/claim). Retries a deferred first-unlock attempt without a second prompt.
+   * Opportunistic on-chain multi-chain link when falcon_secret is already
+   * unlocked (send/claim). Retries a deferred first-unlock attempt without a
+   * second prompt. A failure is shown in the link note, not swallowed.
    */
-  const maybePublishBtcAfterUnlock = useCallback(
+  const maybePublishLinksAfterUnlock = useCallback(
     async (falconSecret: string) => {
       if (!wallet || network.networkId !== 2300) return
-      if (!hasBtcWallet(wallet) || !wallet.btcAddress) return
-      if (btcOnChainLinkRef.current === 'running' || btcOnChainLinkRef.current === 'done') return
-      if (!needsOnChainBtcLink(wallet.btcAddress, account?.externalAddrs)) {
-        btcOnChainLinkRef.current = 'done'
+      const local = localExternalAddrs(wallet)
+      const missing = missingOnChainLinks(local, account?.externalAddrs)
+      const key = JSON.stringify(local)
+      if (Object.keys(missing).length === 0) {
+        onChainLinkRef.current = { key, state: 'done' }
         return
       }
-      btcOnChainLinkRef.current = 'running'
+      const st = onChainLinkRef.current
+      if (st?.key === key && (st.state === 'running' || st.state === 'done')) return
+      onChainLinkRef.current = { key, state: 'running' }
       const id = plAccountId(wallet)
-      const btcAddress = wallet.btcAddress
       try {
         const seq = await fetchSequenceInfo(id, networkKey)
         if (!seq.exists) {
-          btcOnChainLinkRef.current = 'deferred'
+          onChainLinkRef.current = { key, state: 'deferred' }
           return
         }
-        const out = await publishBtcExternalAddrOnChain({
+        const out = await publishExternalAddrsOnChain({
           account: id,
           falconSecret,
           sequence: seq.sequence,
-          btcAddress,
+          addrs: missing,
           networkKey,
           networkId: network.networkId,
           already: account?.externalAddrs,
         })
-        if (out.published) {
-          btcOnChainLinkRef.current = 'done'
-          setBtcOnChainLinkNote('Testnet4 BTC linked on Falcon PL for faucet / name sends.')
+        onChainLinkRef.current = { key, state: 'done' }
+        if (out.published.length > 0) {
+          setOnChainLinkNote({
+            kind: 'ok',
+            text: `${out.published.map((p) => p.chain.toUpperCase()).join(', ')} linked on Falcon PL for name sends / faucet.`,
+          })
           void refreshBalance(id)
-          if (wallet.accountName && wallet.publicKey) {
-            void fetch('/api/wallet/name', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'set-addrs',
-                name: wallet.accountName,
-                publicKey: wallet.publicKey,
-                externalAddrs: { btc: btcAddress },
-              }),
-            }).catch(() => {})
-          }
-        } else {
-          btcOnChainLinkRef.current = 'done'
         }
-      } catch {
-        btcOnChainLinkRef.current = 'deferred'
+      } catch (e: unknown) {
+        onChainLinkRef.current = { key, state: 'deferred' }
+        const msg = e instanceof Error ? e.message : 'link failed'
+        setOnChainLinkNote({
+          kind: 'err',
+          text: `Could not link multi-chain addresses on Falcon PL: ${msg}. People cannot send you native BTC/ETH/USDC by name until this succeeds.`,
+        })
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: keyed on the listed values only; the omitted props/derived values are stable per wallet or would re-fire the poll every render
-    [wallet, account?.externalAddrs?.btc, network.networkId, networkKey, refreshBalance],
+    [wallet, account?.externalAddrs, network.networkId, networkKey, refreshBalance],
   )
 
   const [claimMsg, setClaimMsg] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null)
@@ -1706,7 +1683,7 @@ export default function WalletPage() {
       // After claim packs, link BTC on-chain if still empty (uses a later sequence).
       void (async () => {
         await new Promise((r) => setTimeout(r, 2500))
-        await maybePublishBtcAfterUnlock(falcon_secret)
+        await maybePublishLinksAfterUnlock(falcon_secret)
       })()
       const seq = await fetchSequenceInfo(id, networkKey)
       const tx = await signPlClaim({
@@ -1800,14 +1777,17 @@ export default function WalletPage() {
             const r = await fetch(`/api/wallet/name?name=${encodeURIComponent(lookupName)}`, {
               cache: 'no-store',
             })
+            // On-chain external_addrs only (the route no longer merges the off-chain store).
             const d = (await r.json()) as { externalAddrs?: Record<string, string> }
-            resolvedAddr = d.externalAddrs?.[chainKey]?.trim()
+            resolvedAddr = onChainLinkForAsset(sendAsset, d.externalAddrs)?.address
           } catch {
             /* handled below */
           }
         }
         if (!resolvedAddr) {
-          setError(`No ${chainKey.toUpperCase()} address is linked to "${lookupName}" yet.`)
+          setError(
+            `No ${chainKey.toUpperCase()} address is linked on-chain to "${lookupName}" yet. They need to open their Falcon wallet once to link it, or send to their ${chainKey.toUpperCase()} address directly.`,
+          )
           return
         }
         resolvedPlName = lookupName
@@ -2203,7 +2183,7 @@ export default function WalletPage() {
       // Retry deferred on-chain BTC link after this send settles (fresh sequence).
       void (async () => {
         await new Promise((r) => setTimeout(r, 2500))
-        await maybePublishBtcAfterUnlock(falcon_secret)
+        await maybePublishLinksAfterUnlock(falcon_secret)
       })()
 
       // 3. Fetch fresh sequence + ledger index just before signing, and re-sign +
@@ -3265,11 +3245,6 @@ export default function WalletPage() {
                                   action: 'activate',
                                   name: wallet.accountName,
                                   publicKey: wallet.publicKey,
-                                  externalAddrs: {
-                                    ...(wallet.btcAddress ? { btc: wallet.btcAddress } : {}),
-                                    ...(wallet.evmAddress ? { eth: wallet.evmAddress, bnb: wallet.evmAddress } : {}),
-                                    ...(wallet.xrplClassicAddress ? { xrp: wallet.xrplClassicAddress } : {}),
-                                  },
                                 }),
                               })
                               const d = (await r.json()) as { error?: string }
@@ -3713,12 +3688,12 @@ export default function WalletPage() {
                                   >
                                     Get Testnet4 BTC (0.1 tBTC) →
                                   </Link>
-                                  {btcOnChainLinkNote && (
+                                  {onChainLinkNote && (
                                     <div className="text-[10px] text-slate-500 mt-1 leading-snug">
-                                      {btcOnChainLinkNote}
+                                      {onChainLinkNote.text}
                                     </div>
                                   )}
-                                  {!btcOnChainLinkNote &&
+                                  {!onChainLinkNote &&
                                     needsOnChainBtcLink(wallet.btcAddress, account?.externalAddrs) &&
                                     network.networkId === 2300 &&
                                     account?.exists && (
@@ -5151,6 +5126,20 @@ export default function WalletPage() {
               )}
               </div>
             </>
+          )}
+
+          {/* ── Multi-chain on-chain link status (errors always visible) ── */}
+          {view === 'dashboard' && onChainLinkNote && onChainLinkNote.kind !== 'info' && (
+            <div
+              role={onChainLinkNote.kind === 'err' ? 'alert' : 'status'}
+              className={
+                onChainLinkNote.kind === 'err'
+                  ? 'rounded-xl bg-amber-500/10 border border-amber-500/25 px-4 py-3 text-sm text-amber-300'
+                  : 'rounded-xl bg-emerald-500/10 border border-emerald-500/20 px-4 py-3 text-sm text-emerald-300'
+              }
+            >
+              {onChainLinkNote.text}
+            </div>
           )}
 
           {/* ── Global error ── */}

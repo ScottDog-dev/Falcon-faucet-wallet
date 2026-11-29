@@ -28,7 +28,7 @@ import { clientIp } from '@/lib/security'
 import { existsSync } from 'fs'
 import { ctlFaucet, PL_CTL } from '@/lib/pl-ctl'
 import { walletApiHeaders, walletApiUrl } from '@/lib/walletd'
-import { nameKeyOnFile, viewName } from '@/lib/pl-name-store'
+import { nameKeyOnFile } from '@/lib/pl-name-store'
 import { plKeyCommitHash } from '@/lib/pl-key-commit-server'
 import { plAccount } from '@/lib/pl-rpc'
 
@@ -83,13 +83,6 @@ function isPlAccount(name: string): boolean {
   return /^[A-Za-z0-9._-]{2,64}$/.test(name)
 }
 
-function shouldUseLocalNameStore() {
-  return existsSync(
-    process.env.FALCON_PL_NAME_STORE?.trim() ||
-      `${process.env.HOME || ''}/falcon-pl-public-testnet-2300/run`,
-  )
-}
-
 async function resolveLinkedBtcAddress(plName: string): Promise<string | null> {
   const norm = plName.trim().toLowerCase()
   try {
@@ -99,28 +92,10 @@ async function resolveLinkedBtcAddress(plName: string): Promise<string | null> {
       return ext.btc.trim()
     }
   } catch {
-    /* ignore and check walletd / local store */
+    /* node unreachable: no link (fail closed) */
   }
-  try {
-    if (shouldUseLocalNameStore()) {
-      const v = viewName(norm)
-      const b = v.externalAddrs?.btc?.trim()
-      if (b && TESTNET4_BTC_ADDR_RE.test(b)) return b
-    } else {
-      const r = await fetch(WALLET_API, {
-        method: 'POST',
-        headers: walletApiHeaders(),
-        body: JSON.stringify({ action: 'name-status', name: norm }),
-      })
-      if (r.ok) {
-        const d = (await r.json()) as { externalAddrs?: Record<string, string> }
-        const b = d.externalAddrs?.btc?.trim()
-        if (b && TESTNET4_BTC_ADDR_RE.test(b)) return b
-      }
-    }
-  } catch {
-    /* ignore */
-  }
+  // On-chain external_addrs only. The off-chain walletd / local name store
+  // links are not trusted for sends (anyone with the public key could set them).
   return null
 }
 
