@@ -9,7 +9,7 @@ import { dismissShopPromo, isShopPromoDismissed, shouldShowShopBar } from '@/lib
 
 const storage = () => (typeof window !== 'undefined' ? window.localStorage : null)
 
-/** Slim, dismissible "Falcon PL merch" strip across the top of every page except /shop. */
+/** Slim, dismissible "Falcon FPL merch" strip across the top of every page except /shop. */
 export default function ShopAnnouncementBar() {
   const pathname = usePathname()
   // Start hidden so SSR and returning visitors who dismissed it never see a flash.
@@ -41,7 +41,7 @@ export default function ShopAnnouncementBar() {
           <path d="M9 9V6a3 3 0 0 1 6 0v3" strokeLinecap="round" />
         </svg>
         <span className="truncate">
-          <span className="font-semibold text-brand-500">New:</span> Falcon PL merch
+          <span className="font-semibold text-brand-500">New:</span> Falcon FPL merch
           <span className="hidden sm:inline"> — coin tees, hoodies, caps &amp; stickers</span>
         </span>
         <span className="shrink-0 font-semibold text-brand-500 underline-offset-2 hover:underline">Shop now →</span>

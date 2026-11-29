@@ -1,6 +1,6 @@
 // Copyright (c) 2025-2026 BEARTEC (Scott Reynolds). All rights reserved.
 /**
- * Falcon PL shop front theme (falcon-fpl.com/shop). Ported from beartec-uk/Crypto
+ * Falcon FPL shop front theme (falcon-fpl.com/shop). Ported from beartec-uk/Crypto
  * client/src/shop (PR #624): the same three-wheel component drives both brands, so keep
  * the two copies in step. Only the Falcon theme ships here.
  */
@@ -41,13 +41,13 @@ export interface ShopTheme {
 
 export const FALCON_THEME: ShopTheme = {
   id: 'falcon',
-  brand: 'Falcon PL',
+  brand: 'Falcon FPL',
   collectionHandle: 'falcon',
-  logo: { src: '/shop-assets/falcon-coin.webp', alt: 'Falcon PL', height: 34, round: true },
+  logo: { src: '/shop-assets/falcon-coin.webp', alt: 'Falcon FPL', height: 34, round: true },
   homeHref: '/',
   copy: {
-    pageTitle: 'Falcon PL Shop — coin merch',
-    metaDescription: 'Falcon PL coin merch: tees, hoodies, caps and stickers.',
+    pageTitle: 'Falcon FPL Shop — coin merch',
+    metaDescription: 'Falcon FPL coin merch: tees, hoodies, caps and stickers.',
     intro: 'Coin collection',
     categoryHint: 'for styles',
     productHint: 'to pick colour & size',

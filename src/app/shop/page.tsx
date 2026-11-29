@@ -5,9 +5,9 @@ import { SHOP_OG_IMAGE } from '@/lib/shop/promo'
 import ShopClient from './ShopClient'
 
 const SHOP_TITLE = 'Merch shop'
-const SHOP_DESCRIPTION = 'Official Falcon PL merch: coin tees, hoodies, caps and stickers. Printed to order.'
+const SHOP_DESCRIPTION = 'Official Falcon FPL merch: coin tees, hoodies, caps and stickers. Printed to order.'
 const base = pageMeta('/shop', SHOP_TITLE, SHOP_DESCRIPTION)
-const ogImage = { url: SHOP_OG_IMAGE, alt: 'Falcon PL Chest Logo Tee' }
+const ogImage = { url: SHOP_OG_IMAGE, alt: 'Falcon FPL Chest Logo Tee' }
 
 /** Link previews (X, WhatsApp, Discord) show a real product shot instead of the generic site card. */
 export const metadata: Metadata = {

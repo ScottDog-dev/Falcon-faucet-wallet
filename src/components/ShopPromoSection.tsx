@@ -35,13 +35,13 @@ export default function ShopPromoSection() {
       <div className="container">
         <div className="section-header reveal">
           <p className="section-eyebrow">New · Merch</p>
-          <h2 className="section-title">The Falcon PL shop is open</h2>
+          <h2 className="section-title">The Falcon FPL shop is open</h2>
           <p className="shop-promo-text">
             Official coin merch: tees, hoodies, caps and stickers. Printed to order and delivered to your door.
           </p>
         </div>
         {products.length > 0 ? (
-          <a href={SHOP_URL} className="shop-promo-grid" aria-label="Browse the Falcon PL shop" data-testid="section-shop-products">
+          <a href={SHOP_URL} className="shop-promo-grid" aria-label="Browse the Falcon FPL shop" data-testid="section-shop-products">
             {products.map((p) => (
               <figure key={p.id} className="shop-promo-item">
                 {/* eslint-disable-next-line @next/next/no-img-element -- Shopify CDN image, already sized */}
