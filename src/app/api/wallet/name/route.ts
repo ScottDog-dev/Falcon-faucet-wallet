@@ -1,9 +1,16 @@
 // Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
 /**
  * GET /api/wallet/name?name=example
- * POST { action: reserve|activate|set-addrs, name, publicKey, credentialId?, externalAddrs? }
+ * POST { action: reserve|activate, name, publicKey, credentialId? }
  *
  * On Falcon PL 2300 the name *is* the account. Short names cost more.
+ *
+ * Multi-chain links: `externalAddrs` in the GET reply is the on-chain
+ * `Account.external_addrs` map ONLY (SetExternalAddrs, signed by the account
+ * key). The off-chain name store's links are never served or written here:
+ * the old `set-addrs` action let anyone holding the (public) key overwrite a
+ * name's ETH/BTC link, so it is retired and `externalAddrs` in reserve /
+ * activate bodies is ignored. GET no longer returns the stored public key.
  */
 
 import { existsSync } from 'fs'
@@ -16,7 +23,8 @@ import {
 } from '@/lib/account-name'
 import { isClassicAddress } from '@/lib/classic-address'
 import { isOriginAllowed } from '@/lib/origin'
-import { activateName, reserveName, setNameAddrs, viewName } from '@/lib/pl-name-store'
+import { activateName, reserveName, viewName } from '@/lib/pl-name-store'
+import { publicNameView } from '@/lib/pl-name-public'
 import { activationFeeFpl, normalizePlName, reserveNameError } from '@/lib/pl-names'
 import { plAccount } from '@/lib/pl-rpc'
 import { walletApiHeaders, walletApiUrl } from '@/lib/walletd'
@@ -89,15 +97,12 @@ export async function GET(req: NextRequest) {
       } catch {
         /* node may not speak name_status yet */
       }
-      const mergedAddrs = {
-        ...(view.externalAddrs ?? {}),
-        ...(onChainExternalAddrs ?? {}),
-      }
       return NextResponse.json({
-        ...view,
+        ...publicNameView(view),
         available: view.available && !onChainTaken,
         status: onChainTaken ? 'activated' : view.status,
-        externalAddrs: Object.keys(mergedAddrs).length > 0 ? mergedAddrs : view.externalAddrs,
+        // On-chain links only; never the off-chain store's.
+        ...(onChainExternalAddrs ? { externalAddrs: onChainExternalAddrs } : {}),
         network: networkKey,
       })
     } catch (e) {
@@ -290,7 +295,6 @@ export async function POST(req: NextRequest) {
     credentialId?: string
     /** 'vault' for a vault account name; anything else is a hot-wallet name. */
     purpose?: string
-    externalAddrs?: Record<string, string>
   }
   try {
     body = (await req.json()) as typeof body
@@ -300,14 +304,22 @@ export async function POST(req: NextRequest) {
   const action = String(body.action ?? 'reserve')
   const name = String(body.name ?? '').trim()
   const publicKey = String(body.publicKey ?? '').trim()
-  const externalAddrs =
-    body.externalAddrs && typeof body.externalAddrs === 'object' ? body.externalAddrs : undefined
   const credentialHash = body.credentialId
     ? String(body.credentialId).endsWith(':vault')
       ? `${String(body.credentialId).slice(0, -6).slice(0, 58)}:vault`
       : String(body.credentialId).slice(0, 64)
     : undefined
-  if (action !== 'activate' && action !== 'set-addrs') {
+  if (action === 'set-addrs') {
+    return NextResponse.json(
+      {
+        error:
+          'set-addrs is retired: multi-chain addresses are linked on-chain with SetExternalAddrs (signed by the account key).',
+        code: 'set_addrs_retired',
+      },
+      { status: 410 },
+    )
+  }
+  if (action !== 'activate') {
     const err = reserveNameError(name, String(body.purpose ?? 'wallet'))
     if (err) return NextResponse.json({ error: err, code: 'name_vault_suffix' }, { status: 400 })
     if (await isSeatName(normalizePlName(name) ?? name)) {
@@ -316,32 +328,19 @@ export async function POST(req: NextRequest) {
   }
   try {
     if (shouldUseLocalStore()) {
-      if (action === 'set-addrs') {
-        const rec = setNameAddrs(name, publicKey, externalAddrs ?? {})
-        return NextResponse.json({ ok: true, ...rec })
-      }
       if (action === 'activate') {
-        const rec = activateName(name, publicKey, Date.now(), externalAddrs)
-        return NextResponse.json({ ok: true, ...rec })
+        const rec = activateName(name, publicKey, Date.now())
+        return NextResponse.json({ ok: true, ...publicNameView(rec) })
       }
-      const rec = reserveName({ name, publicKey, credentialHash, externalAddrs })
-      return NextResponse.json({ ok: true, ...rec })
-    }
-    if (action === 'set-addrs') {
-      const d = await remoteName('name-set-addrs', {
-        name,
-        publicKey,
-        externalAddrs: externalAddrs ?? {},
-      })
-      return NextResponse.json(d)
+      const rec = reserveName({ name, publicKey, credentialHash })
+      return NextResponse.json({ ok: true, ...publicNameView(rec) })
     }
     const d = await remoteName(action === 'activate' ? 'name-activate' : 'name-reserve', {
       name,
       publicKey,
       credentialId: credentialHash,
-      ...(externalAddrs ? { externalAddrs } : {}),
     })
-    return NextResponse.json(d)
+    return NextResponse.json(publicNameView(d))
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : String(e) },
