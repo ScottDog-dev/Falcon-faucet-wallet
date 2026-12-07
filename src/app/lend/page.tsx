@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 import { redirect } from 'next/navigation'
 
 /** Moved into the Wallet cylinder: /lend → /wallet?tab=lend (other query params kept). */

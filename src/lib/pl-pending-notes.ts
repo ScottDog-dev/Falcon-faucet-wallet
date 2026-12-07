@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /**
  * Pending withdrawals discovery (pure, no imports): this wallet's ETH/USDC RailWithdraw notes
  * from a node status body (`rails[].withdrawals`). Used server-side by /api/wallet/pl

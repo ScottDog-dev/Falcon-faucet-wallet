@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // Developer portal content. Gateway facts mirror Falcon-PL `falcon-pl-rs/tools/fpl-gateway`.
 // Explorer endpoints are read from the live OpenAPI spec.
 import { openapi } from '@/lib/explorer-api/openapi'

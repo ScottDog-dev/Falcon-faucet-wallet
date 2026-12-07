@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 import { createHmac } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { decryptForReveal, encryptForReveal, hashApiKey, isCheckoutSessionId, mintApiKey, REVEAL_WINDOW_MS } from '@/lib/developers/api-keys'

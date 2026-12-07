@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // Pure helpers to read operator BTC capacity from /api/scan/btc-operators
 // (camelCase `availableSats`) or a raw feed (`btc_available_sats` / `available_sats`).
 

@@ -1,4 +1,4 @@
-// Copyright (c) BEARTEC. All Rights Reserved.
+// Copyright (c) Scott Thomas Reynolds. All Rights Reserved.
 // Proprietary and confidential. See LICENSE. Not licensed under any OSI licence.
 // GET /v1/explorer/accounts/[account]/balances — Falcon PL explorer API v1 (see /v1/openapi.json).
 import { getBalances } from '@/lib/explorer-api/handlers'

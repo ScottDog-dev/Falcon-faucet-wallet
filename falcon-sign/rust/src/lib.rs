@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 BEARTEC
+// Copyright 2026 Scott Thomas Reynolds
 //! Falcon Sign SDK (Rust): Falcon-512 keys, signing and tx building for the
 //! Falcon PL testnet. Uses the same `pqcrypto-falcon` (PQClean) backend and the
 //! same tx format as the node (`fd-pl` `Tx::payload` / `Tx::verify`).

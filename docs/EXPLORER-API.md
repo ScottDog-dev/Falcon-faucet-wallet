@@ -1,4 +1,4 @@
-<!-- Copyright (c) BEARTEC. All Rights Reserved. Proprietary — see LICENSE. -->
+<!-- Copyright (c) Scott Thomas Reynolds. All Rights Reserved. Proprietary — see LICENSE. -->
 # Falcon PL Explorer API v1
 
 Public, read-only, additive. Served by the site at `https://falcon-fpl.com/v1/*` (rewritten to `src/app/api/v1/*`).

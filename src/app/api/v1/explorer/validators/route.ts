@@ -1,4 +1,4 @@
-// Copyright (c) BEARTEC. All Rights Reserved.
+// Copyright (c) Scott Thomas Reynolds. All Rights Reserved.
 // Proprietary and confidential. See LICENSE. Not licensed under any OSI licence.
 // GET /v1/explorer/validators — Falcon PL explorer API v1 (see /v1/openapi.json).
 import { listValidators } from '@/lib/explorer-api/handlers'

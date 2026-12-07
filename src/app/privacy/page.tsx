@@ -1,11 +1,11 @@
-// Copyright (c) 2026 BEARTEC LTD. All rights reserved. See LICENSE.
+// Copyright (c) 2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 import ContentPage, { Section, A } from '@/components/content/ContentPage'
 import { pageMeta } from '@/lib/seo'
 
 export const metadata = pageMeta(
   '/privacy',
   'Privacy Policy',
-  'How BEARTEC LTD uses personal data for falcon-fpl.com, the Falcon PL testnet, the Falcon arcade and Falcon Cloud.',
+  'How Falcon PL uses personal data for falcon-fpl.com, the Falcon PL testnet, the Falcon arcade and Falcon Cloud.',
 )
 
 /** Placeholder that must be completed before publication. */
@@ -48,7 +48,7 @@ export default function PrivacyPage() {
 
       <Section title="1. Who we are">
         <p>
-          Falcon PL, the testnet, the wallet, faucet, explorer, arcade and Falcon Cloud are run by BEARTEC LTD, a company registered in England and Wales (company number 17166952), registered office 33 Salt Works Lane, Weston, Stafford, England, ST18 0LW (&quot;BEARTEC&quot;, &quot;we&quot;, &quot;us&quot;). We are the controller of the personal data described here. Contact: <a href="mailto:falconledger@beartec.uk" className="text-amber-300 hover:underline">falconledger@beartec.uk</a>. ICO registration number: <TBC>ICO registration number</TBC>.
+          Falcon PL, the testnet, the wallet, faucet, explorer, arcade and Falcon Cloud are run by Scott Thomas Reynolds, an individual based in the United Kingdom (&quot;we&quot;, &quot;us&quot;). We are the controller of the personal data described here. Contact: <a href="mailto:falconledger@beartec.uk" className="text-amber-300 hover:underline">falconledger@beartec.uk</a>. ICO registration number: <TBC>ICO registration number</TBC>.
         </p>
       </Section>
 

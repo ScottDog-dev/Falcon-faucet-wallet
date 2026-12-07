@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // Mint-on-checkout and one-time reveal, independent of storage (see key-store.ts) for testing.
 import { decryptForReveal, encryptForReveal, mintApiKey, REVEAL_WINDOW_MS } from './api-keys'
 import type { KeyRepo } from './key-store'

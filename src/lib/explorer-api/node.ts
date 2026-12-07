@@ -1,4 +1,4 @@
-// Copyright (c) BEARTEC. All Rights Reserved.
+// Copyright (c) Scott Thomas Reynolds. All Rights Reserved.
 // Proprietary and confidential. See LICENSE. Not licensed under any OSI licence.
 //
 // Node access for API v1. Reuses the site's PL wire client (pl-rpc / statusExact), with a short

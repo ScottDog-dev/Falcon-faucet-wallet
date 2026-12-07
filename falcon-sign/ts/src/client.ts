@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 BEARTEC
+// Copyright 2026 Scott Thomas Reynolds
 //
 // Client for the Falcon Cloud RPC gateway (falcon-pl-rs/tools/fpl-gateway):
 // POST /v1/rpc, JSON-RPC 2.0, API key in a header. On HTTP 429 with

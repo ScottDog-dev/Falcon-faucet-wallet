@@ -1,4 +1,4 @@
-// Copyright (c) BEARTEC. All Rights Reserved.
+// Copyright (c) Scott Thomas Reynolds. All Rights Reserved.
 // Proprietary and confidential. See LICENSE. Not licensed under any OSI licence.
 // OpenAPI 3.1 contract tests: every documented path has a route, and real handler
 // responses validate against the documented response schema for their status code.

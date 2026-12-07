@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // Pure rules for Falcon Cloud key lifecycle (Stripe status -> key enabled) and Free self-serve limits.
 import { createHash } from 'crypto'
 

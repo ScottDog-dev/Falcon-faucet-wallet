@@ -1,12 +1,12 @@
 # NOTICE — Falcon wallet / faucet site (falcon-fpl.com)
 
-Copyright (c) 2025-2026 BEARTEC. All rights reserved. See `LICENSE`.
+Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See `LICENSE`.
 
 Exception: `falcon-sign/` (Falcon Sign SDK) is licensed under Apache-2.0; see
 `falcon-sign/LICENSE` and `falcon-sign/NOTICE`.
 
-Original code in this repository was written by or for BEARTEC (including
-AI-assisted commits made under the BEARTEC GitHub account `beartec-jpg`).
+Original code in this repository was written by or for Scott Thomas Reynolds (including
+AI-assisted commits made under his GitHub account).
 
 ## Vendored third-party files (committed, kept under their own licences)
 - `cold-signer/public/wasm/falcon-512.min.js` and

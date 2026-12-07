@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // Bearer-token check for the gateway key export. Token: FALCON_CLOUD_EXPORT_TOKEN (>= 32 chars).
 import { createHash, timingSafeEqual } from 'crypto'
 

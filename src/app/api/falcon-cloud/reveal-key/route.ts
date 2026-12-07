@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // POST /api/falcon-cloud/reveal-key { sessionId } -> one-time reveal of the API key minted for a Checkout session.
 // 200 { status: 'ready', key, tier, keyId } once; afterwards { status: 'revealed' }. 'pending' = webhook not processed yet.
 import { NextRequest, NextResponse } from 'next/server'

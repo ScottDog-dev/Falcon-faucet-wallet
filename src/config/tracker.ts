@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /**
  * Testnet activity tracker rules. Who is ranked, category caps, thresholds.
  * Edit here; the cron, the boards and the profile page all read this file.

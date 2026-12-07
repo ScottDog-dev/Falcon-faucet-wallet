@@ -1,4 +1,4 @@
-// Copyright (c) BEARTEC. All Rights Reserved.
+// Copyright (c) Scott Thomas Reynolds. All Rights Reserved.
 // Proprietary and confidential. See LICENSE. Not licensed under any OSI licence.
 // Fixtures shaped like Falcon PL node wire bodies (status_req / account_query / order_book).
 import type { PlWire } from '@/lib/pl-rpc'

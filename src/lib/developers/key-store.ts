@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // Falcon Cloud self-serve API keys (portal Postgres is the source of truth). Table created on first use.
 // Long-term we store only sha256(key). The encrypted plaintext (reveal_ciphertext) lives only until the
 // one-time reveal or reveal_expires_at, whichever comes first.

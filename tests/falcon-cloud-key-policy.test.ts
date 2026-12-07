@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { FREE_KEYS_PER_DAY_TOTAL, FREE_KEYS_PER_IP_PER_DAY, freeMintAllowed, hashIp, keyDisabledForStatus } from '@/lib/developers/key-policy'

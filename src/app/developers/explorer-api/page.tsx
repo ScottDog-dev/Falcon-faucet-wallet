@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 import ContentPage, { Code, Section } from '@/components/content/ContentPage'
 import { DevNav, Table, TestnetNotice } from '@/components/developers/DevBits'
 import { EXPLORER_ERROR_CODES, EXPLORER_URL, explorerEndpoints } from '@/lib/developers/content'

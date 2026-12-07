@@ -1,4 +1,4 @@
-// Copyright (c) 2026 BEARTEC LTD. All rights reserved. See LICENSE.
+// Copyright (c) 2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 import ContentPage, { Section, A } from '@/components/content/ContentPage'
 import { pageMeta } from '@/lib/seo'
 
@@ -22,7 +22,7 @@ export default function TermsOfUsePage() {
       <p className="text-slate-400">Last updated: 4 November 2026</p>
 
       <Section title="1. About these terms">
-        <p>These terms are between you and BEARTEC LTD, a company registered in England and Wales (company number 17166952), registered office 33 Salt Works Lane, Weston, Stafford, England, ST18 0LW (&quot;BEARTEC&quot;, &quot;we&quot;, &quot;us&quot;). They apply when you use falcon-fpl.com, the Falcon PL testnet, the wallet, faucet, explorer, bridges, swap, pool, lending and order-book test features, the Falcon arcade and Falcon Cloud. The Testnet Allocation Programme has its own terms at <A href="/terms">falcon-fpl.com/terms</A>. Our <A href="/privacy">Privacy Policy</A> explains how we use personal data. Contact: <a href="mailto:falconledger@beartec.uk" className="text-amber-300 hover:underline">falconledger@beartec.uk</a>.</p>
+        <p>These terms are between you and Scott Thomas Reynolds, an individual based in the United Kingdom (&quot;we&quot;, &quot;us&quot;). They apply when you use falcon-fpl.com, the Falcon PL testnet, the wallet, faucet, explorer, bridges, swap, pool, lending and order-book test features, the Falcon arcade and Falcon Cloud. The Testnet Allocation Programme has its own terms at <A href="/terms">falcon-fpl.com/terms</A>. Our <A href="/privacy">Privacy Policy</A> explains how we use personal data. Contact: <a href="mailto:falconledger@beartec.uk" className="text-amber-300 hover:underline">falconledger@beartec.uk</a>.</p>
       </Section>
 
       <Section title="2. Testnet only. Tokens have no value">
@@ -58,7 +58,7 @@ export default function TermsOfUsePage() {
       </Section>
 
       <Section title="8. Software and content">
-        <p>The Falcon PL software, site and content belong to BEARTEC (see the LICENSE files in our repositories) or its licensors. Making the code publicly visible does not grant a licence. We give you a personal right to use the site and testnet for testing.</p>
+        <p>The Falcon PL software, site and content belong to Scott Thomas Reynolds (see the LICENSE files in our repositories) or its licensors. Making the code publicly visible does not grant a licence. We give you a personal right to use the site and testnet for testing.</p>
       </Section>
 
       <Section title="9. No warranty and our responsibility">
@@ -83,8 +83,8 @@ export default function TermsOfUsePage() {
           </table>
         </div>
         <L items={[
-          'Every plan, including Free, needs an API key. One read = 1 unit; one transaction submit = 5 units. Quotas reset at 00:00 UTC on the 1st of each month. Prices are in pounds sterling. BEARTEC is not registered for VAT, so no VAT is charged.',
-          'Plans pay for access to BEARTEC-run RPC infrastructure on the testnet. They do not buy, include or earn FPL.',
+          'Every plan, including Free, needs an API key. One read = 1 unit; one transaction submit = 5 units. Quotas reset at 00:00 UTC on the 1st of each month. Prices are in pounds sterling. We are not registered for VAT, so no VAT is charged.',
+          'Plans pay for access to RPC infrastructure run by us on the testnet. They do not buy, include or earn FPL.',
           'Falcon Cloud plans are Free (£0), Builder (£29 a month) and Scale (£199 a month). Builder and Scale are billed monthly in advance by card through Stripe. We do not issue invoices or offer credit terms.',
           'You can cancel at the end of any month by emailing us. If you are a consumer, you also have a 14-day right to cancel a new paid plan. If you asked us to start straight away, we will deduct a proportionate amount for the service already provided.',
           'We aim for good availability but give no uptime guarantee on the testnet. We may suspend keys used for abuse or above quota.',

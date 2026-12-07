@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /**
  * AMM quotes for Falcon testnet swaps. Direct f-asset/FPL pools, or two hops
  * through FPL for f-asset to f-asset. The ledger submits this as one swap_route.

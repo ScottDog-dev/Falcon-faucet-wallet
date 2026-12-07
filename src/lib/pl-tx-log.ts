@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // Persistent non-secret metadata log for Falcon PL wallet submissions.
 // The node's account_query.recent_txs collapses non-Pay/Claim/AssetPay variants
 // to kind="tx" with amount=0, so the wallet records the tx_id -> kind + body

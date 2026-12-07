@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // POST /api/falcon-cloud/free-key { acceptTerms: true } -> { key, keyId, tier: 'free' } shown once.
 // Self-serve Free tier: no Stripe. Only sha256(key) is stored; fpl-gateway picks it up via the hash-only export.
 // Browser-only (origin check), per-IP burst limit plus durable per-IP/day and global/day caps in Postgres.

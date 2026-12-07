@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 BEARTEC
+// Copyright 2026 Scott Thomas Reynolds
 
 import { bytesToHex, hexToBytes, utf8 } from './hex.js'
 import {

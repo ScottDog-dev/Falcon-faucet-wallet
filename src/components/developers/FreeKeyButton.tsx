@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 'use client'
 // Self-serve Free tier key. The key is shown once; only its hash is stored.
 import { useState } from 'react'

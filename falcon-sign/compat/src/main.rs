@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 BEARTEC
+// Copyright 2026 Scott Thomas Reynolds
 //! `gen <dir>`: write node-signed.json and txid-golden.json using fd-pl's own code.
 //! `verify <file>...`: check SDK/wallet vectors with fd-pl `Tx::verify`.
 use fd_pl::crypto::{CryptoScheme, KeyRing};

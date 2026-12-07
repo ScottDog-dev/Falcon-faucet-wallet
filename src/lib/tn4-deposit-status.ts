@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // Pure deposit-status → label / Bitcoin-explorer-link mapping for the TN4
 // (BTC → FBTC) tracker in BridgeDepositPanel. No I/O.
 

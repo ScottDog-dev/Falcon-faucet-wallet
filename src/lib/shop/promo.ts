@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /** Shop launch promo: dismissal key, where the announcement bar shows, and the /shop social image. */
 
 export const SHOP_PROMO_DISMISS_KEY = 'fpl_shop_promo_dismissed_v1'

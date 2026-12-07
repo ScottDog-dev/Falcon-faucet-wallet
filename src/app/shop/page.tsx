@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 import type { Metadata } from 'next'
 import { pageMeta } from '@/lib/seo'
 import { SHOP_OG_IMAGE } from '@/lib/shop/promo'

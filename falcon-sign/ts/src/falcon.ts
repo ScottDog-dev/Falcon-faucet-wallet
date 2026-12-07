@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 BEARTEC
+// Copyright 2026 Scott Thomas Reynolds
 //
 // Falcon-512 via liboqs (Open Quantum Safe) compiled to WebAssembly by
 // @openforge-sh/liboqs, the same build the Falcon wallet uses. Works in Node

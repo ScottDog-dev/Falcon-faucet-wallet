@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC (Scott Reynolds). All rights reserved.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved.
 /**
  * Falcon FPL shop front theme (falcon-fpl.com/shop). Ported from beartec-uk/Crypto
  * client/src/shop (PR #624): the same three-wheel component drives both brands, so keep

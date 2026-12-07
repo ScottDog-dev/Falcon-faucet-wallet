@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // POST /api/falcon-cloud/stripe-webhook — verifies Stripe-Signature (STRIPE_WEBHOOK_SECRET_FALCON or STRIPE_WEBHOOK_SECRET)
 // records Falcon Cloud subscription status in Postgres, and mints one API key per completed Checkout session. Ignores events for other apps on the shared account.
 import { NextRequest, NextResponse } from 'next/server'

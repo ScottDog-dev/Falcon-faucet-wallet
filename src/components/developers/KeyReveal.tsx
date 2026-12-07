@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 'use client'
 // After checkout redirects to ?checkout=success&session_id=cs_..., lets the buyer reveal their API key once.
 // Reveal is click-to-fetch (POST) so link prefetchers cannot consume it.
@@ -40,9 +40,9 @@ export default function KeyReveal() {
           <button type="button" className="rounded bg-slate-700 px-3 py-1" onClick={() => navigator.clipboard?.writeText(st.key)}>Copy</button>
         </>
       ) : st.kind === 'revealed' ? (
-        <p>This key has already been shown. If you lost it, contact BEARTEC to rotate it.</p>
+        <p>This key has already been shown. If you lost it, email falconledger@beartec.uk to rotate it.</p>
       ) : st.kind === 'expired' ? (
-        <p>The reveal window has passed. Contact BEARTEC to get a new key.</p>
+        <p>The reveal window has passed. Email falconledger@beartec.uk to get a new key.</p>
       ) : st.kind === 'pending' ? (
         <p>Your payment is still being confirmed. <button type="button" className="underline" onClick={() => reveal()}>Try again</button></p>
       ) : st.kind === 'error' ? (
