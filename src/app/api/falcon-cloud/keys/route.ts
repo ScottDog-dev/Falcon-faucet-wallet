@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // GET  /api/falcon-cloud/keys           -> { keys: [...] } for key_ids in the browser session cookie.
 // POST /api/falcon-cloud/keys           { action: 'revoke'|'claim', keyId? | key? }
 //   revoke: session must own keyId, or the plaintext key is presented.

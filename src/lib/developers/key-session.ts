@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // Signed, httpOnly cookie that remembers key_ids minted or claimed in this browser.
 // The cookie never holds the API key plaintext — only public key_ids (`k_…`).
 import { createHmac, timingSafeEqual } from 'crypto'

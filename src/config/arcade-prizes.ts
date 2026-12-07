@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /**
  * Arcade top 5: secondary prize for the top five Arcade players, intended for mainnet
  * launch from the builder (dev) pot (proposed; nothing guaranteed).

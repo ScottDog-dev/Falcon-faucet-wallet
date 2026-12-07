@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // On-chain multi-chain links: wallet helpers, publish errors, and the
 // /api/wallet/name + faucet lockdown (on-chain links only, set-addrs retired,
 // no public key in GET).

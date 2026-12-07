@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /**
  * Publish Multi-chain receive addresses onto Falcon PL Account.external_addrs
  * (v2.10+ SetExternalAddrs). The on-chain map is the only source native

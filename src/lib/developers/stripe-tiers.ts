@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /**
  * Stripe-billed Falcon Cloud tiers (mirrors beartec-uk/Crypto shared/stripeTiers.ts).
  * Free has no Stripe product. Prices come from TIERS in ./content (the pricing page).

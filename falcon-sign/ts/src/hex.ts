@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 BEARTEC
+// Copyright 2026 Scott Thomas Reynolds
 
 export function bytesToHex(bytes: Uint8Array): string {
   let s = ''

@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // GET /api/falcon-cloud/internal/keys  (Authorization: Bearer $FALCON_CLOUD_EXPORT_TOKEN)
 // -> { keys: [{ key_id, sha256, tier, stripe_customer, disabled }] }. Polled by fpl-gateway ([portal] config).
 // Hashes only. 404 when the token isn't configured, 401 on a bad token.

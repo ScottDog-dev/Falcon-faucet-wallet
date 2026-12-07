@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // Falcon Cloud API key minting + short-lived encryption for the one-time reveal.
 // Key shape matches fpl-gateway (tools/fpl-gateway/src/auth.rs): "fplk_" + 32 random bytes hex; only sha256(key) is kept long-term.
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto'

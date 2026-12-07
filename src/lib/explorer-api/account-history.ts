@@ -1,4 +1,4 @@
-// Copyright (c) BEARTEC. All Rights Reserved.
+// Copyright (c) Scott Thomas Reynolds. All Rights Reserved.
 // Proprietary and confidential. See LICENSE. Not licensed under any OSI licence.
 //
 // Account transaction history for /v1/explorer/accounts/:account/transactions.

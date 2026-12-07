@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // GET /api/scan/topology — live peer edges, hub set, and archive flags from node RPCs.
 
 import { NextResponse } from 'next/server'

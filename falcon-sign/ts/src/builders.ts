@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 BEARTEC
+// Copyright 2026 Scott Thomas Reynolds
 //
 // Builders for common FPL txs. destination/amount placement matches the Falcon
 // wallet (src/lib/pl-wallet-sign.ts): ops with no recipient use destination ""

@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /**
  * Public shape of an off-chain name record (GET /api/wallet/name and the
  * reserve / activate replies). Drops the stored Falcon public key, the

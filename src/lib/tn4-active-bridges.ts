@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // Pure helpers for merging server-side TN4 deposits with local rows and
 // applying the Dismiss visibility rule. No I/O.
 

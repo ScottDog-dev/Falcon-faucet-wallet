@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 import ContentPage, { A, Code, Section } from '@/components/content/ContentPage'
 import { DevNav, Table, TestnetNotice } from '@/components/developers/DevBits'
 import { EXAMPLES, GATEWAY_CORS_ORIGINS, GATEWAY_ERRORS, GATEWAY_METHODS, GATEWAY_ROUTES, GATEWAY_URL } from '@/lib/developers/content'

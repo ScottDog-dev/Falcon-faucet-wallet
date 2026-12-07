@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /**
  * Falcon merch shop backend (port of beartec-uk/Crypto api/shop.ts).
  *   GET  /api/shop?collection=falcon → ShopCatalogue (or { source: 'mock' } when Shopify isn't configured)

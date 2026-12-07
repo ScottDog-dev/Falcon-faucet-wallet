@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // Planar 3D layout (same 2D force mesh, flattened to y=0) + renderer selection
 // for /scan/map. No three.js imports, so it stays testable and out of the
 // initial bundle.

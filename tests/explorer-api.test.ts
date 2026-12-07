@@ -1,4 +1,4 @@
-// Copyright (c) BEARTEC. All Rights Reserved.
+// Copyright (c) Scott Thomas Reynolds. All Rights Reserved.
 // Proprietary and confidential. See LICENSE. Not licensed under any OSI licence.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { amount, toDecimalString } from '@/lib/explorer-api/amounts'

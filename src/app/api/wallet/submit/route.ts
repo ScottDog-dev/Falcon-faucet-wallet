@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 import { recordSwap } from '@/lib/swap-log'
 import { recordPlTx } from '@/lib/pl-tx-log'
 import { NextRequest, NextResponse } from 'next/server'

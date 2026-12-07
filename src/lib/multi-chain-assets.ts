@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /**
  * Wallet catalogs:
  * - Falcon Wallet = native FPL + Falcon f-assets (fUSDC, fETH, fBTC, fBNB)

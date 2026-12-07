@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 BEARTEC
+// Copyright 2026 Scott Thomas Reynolds
 //
 // Falcon PL transaction format, as implemented by the Rust node
 // (falcon-pl-rs/crates/fd-pl `Tx::payload`, `Tx::sign_body`, `Tx::verify`):

@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // Minimal Stripe REST client + webhook signature check (no SDK dependency).
 import { createHmac, timingSafeEqual } from 'crypto'
 

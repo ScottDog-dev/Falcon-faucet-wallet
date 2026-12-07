@@ -1,4 +1,4 @@
-// Copyright (c) BEARTEC. All Rights Reserved.
+// Copyright (c) Scott Thomas Reynolds. All Rights Reserved.
 // Proprietary and confidential. See LICENSE. Not licensed under any OSI licence.
 // GET /v1/openapi.json — OpenAPI 3.1 document for the explorer API v1.
 import { apiJson, apiOptions, CACHE } from '@/lib/explorer-api/http'

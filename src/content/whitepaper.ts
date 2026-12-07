@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /** Falcon PL white paper — technical system paper for /whitepaper (v5.0) */
 
 export const WHITEPAPER_VERSION = '5.2'
@@ -397,7 +397,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
     blocks: [
       {
         type: 'p',
-        text: '**Bridge operators** (BitVM2, `operator_registry.rs`) are outside parties that front BTC withdrawals with their own BTC. They are then reimbursed from the locked deposit through the presigned peg-out graph (Take1/Take2). The BTC4 rail is **trust-minimised**: Falcon holds no BTC and no keys, and operators have no keys or votes over funds. BTC moves only through presigned graphs. On 2300 the `Operator*` transactions are refused below the bridge height (692,000). The three registered operators (`fpl-op-falcon1`, `fpl-op-falcon2`, `fpl-op-brain`, each bonded 5,000 FPL) are currently run by BEARTEC. Outside operators can join: any account can send `OperatorRegister` with its own BTC x-only key and a bond of at least 5,000 FPL (`min_bond`, 100% slashable on a proven bad payout).',
+        text: '**Bridge operators** (BitVM2, `operator_registry.rs`) are outside parties that front BTC withdrawals with their own BTC. They are then reimbursed from the locked deposit through the presigned peg-out graph (Take1/Take2). The BTC4 rail is **trust-minimised**: Falcon holds no BTC and no keys, and operators have no keys or votes over funds. BTC moves only through presigned graphs. On 2300 the `Operator*` transactions are refused below the bridge height (692,000). The three registered operators (`fpl-op-falcon1`, `fpl-op-falcon2`, `fpl-op-brain`, each bonded 5,000 FPL) are currently run by Scott Thomas Reynolds. Outside operators can join: any account can send `OperatorRegister` with its own BTC x-only key and a bond of at least 5,000 FPL (`min_bond`, 100% slashable on a proven bad payout).',
       },
       {
         type: 'table',

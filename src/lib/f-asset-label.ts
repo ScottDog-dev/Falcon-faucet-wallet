@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /**
  * Wallet display names for Falcon testnet f-assets.
  * Chain asset IDs (ETH, USDC, BTC4, FPL) are unchanged; this is display only.

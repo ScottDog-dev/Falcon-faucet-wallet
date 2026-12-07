@@ -1,4 +1,4 @@
-// Copyright (c) 2025-2026 BEARTEC. All rights reserved. See LICENSE.
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 // POST /api/falcon-cloud/checkout { tier: 'builder' | 'scale' } -> { url } (Stripe Checkout, subscription mode, GBP, no tax, no invoices).
 import { NextRequest, NextResponse } from 'next/server'
 import { isOriginAllowed } from '@/lib/origin'

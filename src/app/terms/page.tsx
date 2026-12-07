@@ -1,4 +1,4 @@
-// Copyright (c) 2026 BEARTEC LTD. All rights reserved. See LICENSE.
+// Copyright (c) 2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 import ContentPage, { Section } from '@/components/content/ContentPage'
 import { pageMeta } from '@/lib/seo'
 
@@ -20,7 +20,7 @@ const SECTIONS: { title: string; blocks: Block[] }[] = [
     "title": "1. Who runs it",
     "blocks": [
       {
-        "p": "The programme is run by BEARTEC LTD, a company registered in England and Wales (company number 17166952), registered office 33 Salt Works Lane, Weston, Stafford, England, ST18 0LW. In these terms \"we\" and \"us\" means BEARTEC LTD."
+        "p": "The programme is run by Scott Thomas Reynolds, an individual based in the United Kingdom. In these terms \"we\" and \"us\" means Scott Thomas Reynolds."
       }
     ]
   },
@@ -57,7 +57,7 @@ const SECTIONS: { title: string; blocks: Block[] }[] = [
         "p": "We want to thank the people who help us test Falcon PL. We intend to reward every eligible contribution with an allocation of mainnet FPL at mainnet launch."
       },
       {
-        "p": "Allocations are at BEARTEC's discretion. Nothing on this site or in these terms is a binding promise, an offer, or a guarantee of any payment or tokens."
+        "p": "Allocations are at our discretion. Nothing on this site or in these terms is a binding promise, an offer, or a guarantee of any payment or tokens."
       },
       {
         "p": "Any allocation is planned to come from the community bucket described on falcon-fpl.com/airdrop. Validator seats are planned to be rewarded from the separate operators pool. First 35 seats and Arcade top 5 places are planned to come from the builder pot."
@@ -118,7 +118,7 @@ const SECTIONS: { title: string; blocks: Block[] }[] = [
         ]
       },
       {
-        "p": "We use checks such as linked account detection to spot this. Whether something counts as abuse is BEARTEC's decision and it is final. Reporting a bug properly through the feedback page is a contribution, not abuse."
+        "p": "We use checks such as linked account detection to spot this. Whether something counts as abuse is our decision and it is final. Reporting a bug properly through the feedback page is a contribution, not abuse."
       }
     ]
   },
