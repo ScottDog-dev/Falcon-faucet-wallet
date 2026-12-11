@@ -1,7 +1,7 @@
 # Falcon PL portal — Roadmap
 
 **Last updated:** 2026-12-11  
-**Current testnet:** Falcon PL network ID **2300** (Falcon Consensus + Falcon-512, live `product_version` 2.9.60; Release B 2.9.61 activates at height 414000).  
+**Current testnet:** Falcon testnet, chain ID **2300** (Falcon Consensus + Falcon-512, live `product_version` 2.9.60; Release B 2.9.61 activates at height 414000).  
 **Falcon Ledger / XRPL fork 1001 is shut down.**
 
 Bridge status (testnet **live** ETH/USDC FalconQcBridge + BTC even-Y / BitVM2 A1 operator-fronting): [BRIDGES-2300.md](./BRIDGES-2300.md). Protocol living report: Falcon-PL `docs/BRIDGES_2300_STATUS.md`.
@@ -49,7 +49,7 @@ This roadmap covers the **web portal** (`Falcon-faucet-wallet`). Protocol papers
 - [x] Pool stats, LP share %, estimated withdrawal amounts
 - [x] F-USDC labels on pool UI
 
-### Dest-lock bridges (2300)
+### Dest-lock bridges (Falcon testnet)
 - [x] Passkey-encrypted Sepolia EVM wallet (no MetaMask)
 - [x] ETH/USDC dest-lock in: `depositEth` / `depositUsdc` + auto-mint (`pl-2300-bridge.json` live)
 - [x] ETH/USDC dest-lock out: burn → sampled LC header → `openClaim` / `take`
@@ -180,7 +180,7 @@ Measured results only. October figures are kept as history; the November load te
 | Date | Highlights |
 |------|------------|
 | Dec 2026 | Throughput milestones updated: November load tests, 249 tx/s sustained / 306.7 tx/s peak on Falcon testnet; whitepaper v5.3 |
-| Aug 2026 | 2300 dest-lock ETH/USDC + BTC; whitepaper v5.1; archive 1001 PDFs |
+| Aug 2026 | Falcon testnet dest-lock ETH/USDC + BTC; whitepaper v5.1; archive 1001 PDFs |
 | Jul 2026 | Permissionless lending, HF liquidation, multi-loan Positions, lending preflight APIs, whitepaper v2.5 |
 | Jul 2026 | Post-genesis issuer, lending amendments, bridge trust-line gate, PoPL LP participation, whitepaper v2.3 |
 | Jul 2026 | Bridge, pool, DEX limit orders, F-USDC P2P, QR scanner, tx label fix, E2E report |

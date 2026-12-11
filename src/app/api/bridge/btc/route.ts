@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server'
 export async function GET() {
   return NextResponse.json(
     {
-      error: 'Legacy network 1001 custodial BTC bridge is shut down. Use Falcon PL 2300.',
+      error: 'Legacy network 1001 custodial BTC bridge is shut down. Use Falcon testnet.',
       retired: true,
     },
     { status: 410 },

@@ -1,13 +1,13 @@
 # Portal documentation index
 
-**Current testnet:** Falcon PL **2300**. Last updated **2026-09-19**.  
+**Current testnet:** Falcon testnet. Last updated **2026-09-19**.  
 Falcon Ledger / XRPL fork **1001** is shut down.
 
 ## Read first
 
 | Doc | Role |
 |-----|------|
-| [BRIDGES-2300.md](BRIDGES-2300.md) | Portal 2300 rails (ETH, USDC, BTC) — must match STATUS |
+| [BRIDGES-2300.md](BRIDGES-2300.md) | Portal Falcon testnet rails (ETH, USDC, BTC) — must match STATUS |
 | [BRIDGES_DRIFT_CHECK.md](BRIDGES_DRIFT_CHECK.md) | Public vs Falcon-PL STATUS checklist |
 | [ROADMAP.md](ROADMAP.md) | Shipped vs next |
 | Protocol [BRIDGES_2300_STATUS.md](https://github.com/beartec-jpg/Falcon-PL/blob/fix/pl-multihost-state-determinism/falcon-pl-rs/crates/fd-pl/docs/BRIDGES_2300_STATUS.md) | **Source of truth** for contracts, trust model, e2e |

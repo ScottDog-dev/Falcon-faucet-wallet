@@ -1,4 +1,4 @@
-# Falcon faucet wallet — 2300 bridges
+# Falcon faucet wallet — Falcon testnet bridges
 
 Aligned to Falcon-PL STATUS SoT: `falcon-pl-rs/crates/fd-pl/docs/BRIDGES_2300_STATUS.md` (**product 2.9.81**, height **692,000+**). Testnet. Auditable, not audited.
 

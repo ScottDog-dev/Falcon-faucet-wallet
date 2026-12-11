@@ -1,6 +1,6 @@
 # Falcon PL Web Portal
 
-Official public portal for **Falcon PL** testnet (network ID **2300**) — Falcon Consensus + Falcon-512. The old Falcon Ledger / XRPL fork (network **1001**) is shut down; those balances are lost.
+Official public portal for **Falcon testnet** — Falcon Consensus + Falcon-512. The old Falcon Ledger / XRPL fork (network **1001**) is shut down; those balances are lost.
 
 **Live:** [falcon-fpl.com](https://falcon-fpl.com) · **Repo:** [Falcon-faucet-wallet](https://github.com/beartec-jpg/Falcon-faucet-wallet)
 
@@ -10,13 +10,13 @@ Official public portal for **Falcon PL** testnet (network ID **2300**) — Falco
 
 ### Faucet
 - Rate-limited testnet **FPL** drip (default 2,000 per request)
-- Falcon PL named accounts (network **2300**), not classic `r…` XRPL addresses
+- Falcon PL named accounts (Falcon testnet), not classic `r…` XRPL addresses
 
 ### Wallet (passkey-secured)
 - **Create** Falcon-512 wallets with WebAuthn passkeys — keys generated on-device
 - **Restore** from saved `falcon_secret` or unlock an existing passkey-encrypted wallet
 - **Send / receive FPL** — named Falcon PL accounts or QR
-- **Send / receive F-USDC** — dest-lock USDC on 2300 (peg-in live)
+- **Send / receive F-USDC** — dest-lock USDC on Falcon testnet (peg-in live)
 - **Recent transactions** — FPL and rail-asset labels
 - **Validator onboarding** — one-click deploy command with your address as `--payout` (1,000 FALCON bond)
 - **PWA** — installable progressive web app with offline shell
@@ -28,7 +28,7 @@ Official public portal for **Falcon PL** testnet (network ID **2300**) — Falco
 - **Open orders** — persistent panel with cancel and fill status
 - Price field is **FALCON per F-USDC** (inverse helper shown in UI)
 
-### Bridge (Sepolia ↔ Falcon PL 2300)
+### Bridge (Sepolia ↔ Falcon testnet)
 
 Paperwork: [docs/BRIDGES-2300.md](docs/BRIDGES-2300.md).
 
@@ -79,9 +79,9 @@ Do **not** send to old FalconCollateralLock `0x2dae31…` / `0x11808B…` (`publ
 
 | UI label | What it is | Where used |
 |----------|------------|------------|
-| **FPL** | Native Falcon PL asset (network 2300) | Wallet, Swap, Pool, DEX |
-| **F-USDC / FETH** | Dest-lock USDC / ETH on Falcon PL 2300 (live on Sepolia testnet) | Wallet, Bridge |
-| **FBTC** | Dest-lock Bitcoin testnet on Falcon PL 2300 (`BTC_RAIL_LIVE`) | Wallet, Bridge |
+| **FPL** | Native Falcon PL asset (Falcon testnet) | Wallet, Swap, Pool, DEX |
+| **F-USDC / FETH** | Dest-lock USDC / ETH on Falcon testnet (live on Sepolia testnet) | Wallet, Bridge |
+| **FBTC** | Dest-lock Bitcoin testnet on Falcon testnet (`BTC_RAIL_LIVE`) | Wallet, Bridge |
 | **Sepolia USDC** | Circle ERC-20 on Ethereum Sepolia | Multi-chain / Bridge |
 | **FXRP** | Classic XRPL XRP corridor | Bridge (not 1001) |
 
@@ -107,7 +107,7 @@ Network **1001** (Falcon Ledger / XRPL fork) is shut down. Do not use `:6005`, `
 
 ## Falcon signing
 
-User accounts and the faucet use **Falcon-512** keys. There is no classical signing path for 2300 txs.
+User accounts and the faucet use **Falcon-512** keys. There is no classical signing path for Falcon testnet txs.
 
 - **Browser:** Client-side signing via `@openforge-sh/liboqs` WASM
 - Store your `falcon_secret` when creating a wallet — it cannot be derived from a passkey afterwards.
@@ -116,7 +116,7 @@ User accounts and the faucet use **Falcon-512** keys. There is no classical sign
 
 ## Documentation
 
-Current 2300 docs: [docs/README.md](docs/README.md).
+Current Falcon testnet docs: [docs/README.md](docs/README.md).
 
 | Doc | Description |
 |-----|-------------|
@@ -156,7 +156,7 @@ See [.env.example](.env.example) for the full list. Key variables:
 
 | Variable | Purpose |
 |----------|---------|
-| `XRPLD_RPC_URL` | Testnet 2300 node RPC used by server routes (legacy variable name; fallback for `TESTNET_RPC_URL`) |
+| `XRPLD_RPC_URL` | Falcon testnet node RPC used by server routes (legacy variable name; fallback for `TESTNET_RPC_URL`) |
 | `TESTNET_FAUCET_ACCOUNT` / `TESTNET_FAUCET_SECRET` | Falcon faucet (`falcon_secret` hex) |
 | `SIGNER_PROXY_URL` / `SIGNER_PROXY_TOKEN` | Falcon signing proxy on node1 |
 | `NEXT_PUBLIC_TESTNET_USDC_ISSUER` | F-USDC issuer (or auto from `testnet-stables.json`) |
@@ -190,13 +190,13 @@ Inside the **Wallet** tab:
 4. Copy the one-liner (your wallet address is pre-filled as `--payout`).
 5. Run on Ubuntu 22.04/24.04 with Docker.
 
-2300 validator join is Bond → archive join-snap → residual NeedLedgers (see the in-app whitepaper). Do not follow the retired qXRP/1001 docker one-liner as if it were 2300.
+Falcon testnet validator join is Bond → archive join-snap → residual NeedLedgers (see the in-app whitepaper). Do not follow the retired qXRP/1001 docker one-liner as if it were Falcon testnet.
 
 ---
 
 ## Recent releases
 
-- **Aug 2026 (2300):** dest-lock ETH/USDC in and out; BTC dest-lock + FROST Kickoff (`BTC_RAIL_LIVE`); named FPL accounts
+- **Aug 2026 (Falcon testnet):** dest-lock ETH/USDC in and out; BTC dest-lock + FROST Kickoff (`BTC_RAIL_LIVE`); named FPL accounts
 - July 2026 (1001, archived): permissionless lending, passkey wallet, lock-mint USDC bridge — see [docs/archive-1001/README.md](docs/archive-1001/README.md)
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for the full feature timeline.
