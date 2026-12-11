@@ -199,6 +199,18 @@ tps_verify ≈  1000 / V_ms     if one core verifies the body sequentially
 3. **RAM history** (20k ledger cap + val 128). The 900 TPS OOM was unbounded chain.  
 4. **JSON-TCP** gossip — fine for a beta, not a DHT.
 
+### 6.6 Falcon testnet throughput progression (October → November 2026)
+
+**Updated 2026-12-11.** The sections above are the August 2026 record. Since then, measured throughput on Falcon testnet has climbed as follows:
+
+| When | Measured throughput | Notes |
+|------|--------------------|-------|
+| October 2026 | ~16.8 tx/s sustained over 10.9 days; 98.1 tx/s burst for 88 s | Whitepaper v5.2 figures. The burst is short, not a sustained rate |
+| 24 Nov 2026 — load test round 1 | ~126 tx/s sustained; ~134 tx/s peak (best 30 s) | After the v2.11.13 + v2.11.14 upgrade. Two senders ramping to 140 tx/s across 9 validators; blocks 1.6 s (down from ~11 s). The test senders, not the chain, were the limit ([@TheFalconLedger](https://x.com/TheFalconLedger/status/2125197323659591764)) |
+| 25 Nov 2026 — load test round 2 | **249 tx/s sustained; 306.7 tx/s peak (best 30 s)** | 9 validators, blocks ~1.6 s. 15-minute hold at 207.5 tx/s, blocks 97% full, zero missed turns. Pre-pack signature checks 95% faster (567 ms to 31 ms per 400 txs). All with Falcon-512 signatures ([@TheFalconLedger](https://x.com/TheFalconLedger/status/2125426625302925661)) |
+
+The whitepaper ([/whitepaper](/whitepaper), v5.3) carries the same progression.
+
 ---
 
 ## 7. Money and watchers (implementation, not slideware)

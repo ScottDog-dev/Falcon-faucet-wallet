@@ -1,8 +1,8 @@
 // Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /** Falcon PL white paper — technical system paper for /whitepaper (v5.0) */
 
-export const WHITEPAPER_VERSION = '5.2'
-export const WHITEPAPER_DATE = '3 November 2026'
+export const WHITEPAPER_VERSION = '5.3'
+export const WHITEPAPER_DATE = '11 December 2026'
 
 export interface WhitepaperDownload {
   title: string
@@ -520,7 +520,17 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
     blocks: [
       {
         type: 'p',
-        text: 'The pack budget is a **maximum** packing window (4,000 ms on the core seats, 1,000 ms in the public profile), not a fixed close clock. The round-0 packer waits until 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at) unless a full block is waiting, so a busy chain closes a height every few seconds. When there is no work, the chain does not mint empty height. Block time is not a fixed interval. (a) Under load the round-0 proposer waits until 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at), unless its mempool already holds a full block (400 txs) or the height is past a skip or round change; then it seals at once, so busy heights close as fast as pack, gossip and 4-of-6 votes allow. (b) When traffic is quiet a proposer with no applicable transaction does not seal: no clock, timeout or heartbeat makes a block. A lone transaction arriving later than 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at) is sealed straight away, so one transaction a minute gives roughly one block a minute. The only empty block (from 755,000) is a fallback: a proposer that has just evicted permanently failing transactions at that height and has nothing else applicable may seal it once, so the height closes. (c) The block gaps below are dated examples, not a specification. Figures below are measured unless marked projected.',
+        text: 'The pack budget is a **maximum** packing window (4,000 ms on the core seats, 1,000 ms in the public profile), not a fixed close clock. The round-0 packer waits until 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at) unless a full block is waiting, so a busy chain closes a height every few seconds. When there is no work, the chain does not mint empty height. Block time is not a fixed interval. (a) Under load the round-0 proposer waits until 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at), unless its mempool already holds a full block (400 txs) or the height is past a skip or round change; then it seals at once, so busy heights close as fast as pack, gossip and 4-of-6 votes allow. (b) When traffic is quiet a proposer with no applicable transaction does not seal: no clock, timeout or heartbeat makes a block. A lone transaction arriving later than 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at) is sealed straight away, so one transaction a minute gives roughly one block a minute. The only empty block (from 755,000) is a fallback: a proposer that has just evicted permanently failing transactions at that height and has nothing else applicable may seal it once, so the height closes. (c) The block gaps below are dated examples, not a specification. Figures below are measured unless marked projected. Since v5.2, Falcon testnet has climbed well past the October figures: the November 2026 load tests measured about 126 tx/s sustained (round 1, 24 Nov) and 249 tx/s sustained with a 306.7 tx/s peak (round 2, 25 Nov), all with post-quantum Falcon-512 signatures. The October rows are kept below as history.',
+      },
+      {
+        type: 'table',
+        headers: ['Stage', 'Measured throughput', 'Details'],
+        rows: [
+          ['October 2026 — sustained', '~16.8 tx/s for 10.9 days', '10–21 Oct 2026, mostly Falcon’s own load generator offering 20 tx/s. See the October rows below'],
+          ['October 2026 — burst', '98.1 tx/s for 88 s', '13 Oct 2026, short burst, not a sustained rate. See the October rows below'],
+          ['Load test round 1 — 24 Nov 2026', '~126 tx/s sustained; ~134 tx/s peak (best 30 s)', 'After the v2.11.13 + v2.11.14 upgrade. Two senders ramping to 140 tx/s across 9 validators; blocks 1.6 s (down from ~11 s). The test senders, not the chain, were the limit (@TheFalconLedger, 24 Nov 2026: https://x.com/TheFalconLedger/status/2125197323659591764)'],
+          ['Load test round 2 — 25 Nov 2026', '249 tx/s sustained; 306.7 tx/s peak (best 30 s)', '9 validators, blocks ~1.6 s. A separate 15-minute hold ran at 207.5 tx/s with blocks 97% full and zero missed turns. Pre-pack signature checks were 95% faster (567 ms to 31 ms per 400 txs). All with Falcon-512 signatures on Falcon testnet (@TheFalconLedger, 25 Nov 2026: https://x.com/TheFalconLedger/status/2125426625302925661)'],
+        ],
       },
       {
         type: 'table',
@@ -532,17 +542,17 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
           ['Transactions / ledger', '400 on every live seat', '`--max-txs 0` = 400-tx safety cap, packer-side, plus ~1 MB body budget. Largest block in heights 706,466–796,393: 330 txs'],
           ['Mempool', '50,000', 'Reject when full'],
           ['Cumulative (3 Nov 2026)', '27,835,801 txs in 796,352 ledgers', 'v1 archive counters at 20:58 GMT, chain age 79 d 22 h: about 4.0 tx/s averaged over the whole chain. Not continuous: the chain nearly halted from 21 Sep to 6 Oct 2026 (about 6,200 heights in 15 days) and stalled for about 4.4 h on 21–22 Oct'],
-          ['Measured sustained', '~16.8 tx/s for 10.9 days', '10 Oct 09:51 – 21 Oct 06:56 UTC: 15.81 million txs sealed, from v1/falcon-node snapshot counters. Load came mostly from Falcon’s own load generator offering 20 tx/s; its accepted submissions averaged 19.4 tx/s (median 19.8) on 13–15 Oct'],
+          ['October 2026 — measured sustained', '~16.8 tx/s for 10.9 days', '10 Oct 09:51 – 21 Oct 06:56 UTC: 15.81 million txs sealed, from v1/falcon-node snapshot counters. Load came mostly from Falcon’s own load generator offering 20 tx/s; its accepted submissions averaged 19.4 tx/s (median 19.8) on 13–15 Oct'],
           ['After 21 Oct', '~4–11 tx/s', 'Daily averages from 22 Oct to 3 Nov. Blocks still had room (mean 55–81 txs, max 330, cap 400) and the mempool stayed small (median 60–165), but rounds slowed from ~18 to 4–8 blocks a minute. The load generator sat at its own in-flight limit (20 wallets × 16), and from 23 to 29 Oct one of its target seats (v11) refused connections. Since this was client-side throttling plus slower rounds, it is not a full-block limit. The slowdown began on 16 Oct, before the 21 Oct outage'],
-          ['Measured soak', '20 tx/s for ~15 h', 'Over 1 million transactions, modest hardware (October 2026)'],
-          ['Measured burst', '98.1 tx/s for 88 s', 'Testnet 2300, 13 Oct 2026 06:55–06:57 UTC, heights 501,209–501,232: 24 blocks, 8,634 txs, 400-tx per-block cap, Merkle batches: each body carried every sender’s Falcon-512 signature, verified by receivers, plus the packer’s single signature over `payload_root|sig_root`. This was before 520,000, so keeping those signatures was the packer’s choice, not yet a validity rule (stripped bodies below 520,000 still verify). Seven validators/hubs and two lite nodes on 2–12-core hosts; 120 wallets offering 200 tx/s into one hub. Short burst, not a sustained rate (Falcon-PL docs/ops/THROUGHPUT-2300-IMPLEMENTATION.md)'],
+          ['October 2026 — measured soak', '20 tx/s for ~15 h', 'Over 1 million transactions, modest hardware (October 2026)'],
+          ['October 2026 — measured burst', '98.1 tx/s for 88 s', 'Falcon testnet, 13 Oct 2026 06:55–06:57 UTC, heights 501,209–501,232: 24 blocks, 8,634 txs, 400-tx per-block cap, Merkle batches: each body carried every sender’s Falcon-512 signature, verified by receivers, plus the packer’s single signature over `payload_root|sig_root`. This was before 520,000, so keeping those signatures was the packer’s choice, not yet a validity rule (stripped bodies below 520,000 still verify). Seven validators/hubs and two lite nodes on 2–12-core hosts; 120 wallets offering 200 tx/s into one hub. Short burst, not a sustained rate (Falcon-PL docs/ops/THROUGHPUT-2300-IMPLEMENTATION.md)'],
           ['Block gap, heavy load (example)', '~4.1 s mean, ~3.8 s median', '13 Oct 07:10 – 21 Oct 06:56 UTC, heights 501,458–668,144, load generator offering 20 tx/s; median of 30 s samples. 10 Oct 09:51 – 21 Oct 06:56 by snapshot heights: 4.07 s mean'],
           ['Block gap, lighter load (example)', '~7.9 s mean, ~7.5 s median', '2 Nov 21:00 – 3 Nov 21:00 UTC, heights 785,465–796,362, about 10 tx/s offered; median of 30 s samples. Live sample 3 Nov 20:36–20:42 GMT: 40 blocks in 311 s (7.8 s)'],
         ],
       },
       {
         type: 'p',
-        text: 'Verify cost, committee fan-out, and host memory dominate before the signature scheme itself becomes a law of nature. Resource exhaustion (RAM) is a capacity limit, not a second history. Any throughput above the measured soak is projected, not measured, and is not used as a product number.',
+        text: 'Verify cost, committee fan-out, and host memory dominate before the signature scheme itself becomes a law of nature. Resource exhaustion (RAM) is a capacity limit, not a second history. The November 2026 load tests above are the latest measured results. Anything beyond them would be projected, not measured, and is not used as a product number.',
       },
     ],
   },

@@ -1,12 +1,12 @@
 # Falcon PL portal — Roadmap
 
-**Last updated:** 2026-09-19  
+**Last updated:** 2026-12-11  
 **Current testnet:** Falcon PL network ID **2300** (Falcon Consensus + Falcon-512, live `product_version` 2.9.60; Release B 2.9.61 activates at height 414000).  
 **Falcon Ledger / XRPL fork 1001 is shut down.**
 
 Bridge status (testnet **live** ETH/USDC FalconQcBridge + BTC even-Y / BitVM2 A1 operator-fronting): [BRIDGES-2300.md](./BRIDGES-2300.md). Protocol living report: Falcon-PL `docs/BRIDGES_2300_STATUS.md`.
 
-This roadmap covers the **web portal** (`Falcon-faucet-wallet`). Protocol papers: in-app [whitepaper](/whitepaper) (v5.1).
+This roadmap covers the **web portal** (`Falcon-faucet-wallet`). Protocol papers: in-app [whitepaper](/whitepaper) (v5.3).
 
 **Not an external audit.** Hardening that still refers to 1001 SPV/shared-reserve is archived: [BRIDGE-AND-CUSTODY-HARDENING-PLAN.md](./BRIDGE-AND-CUSTODY-HARDENING-PLAN.md).
 
@@ -80,6 +80,16 @@ This roadmap covers the **web portal** (`Falcon-faucet-wallet`). Protocol papers
 - [x] Double-sign slashing (100% bond)
 - [x] On-chain governance proposals and voting
 - [x] Sustained load testing (850k+ payments, 71+ hours)
+
+### Throughput milestones — Falcon testnet (reached)
+
+Measured results only. October figures are kept as history; the November load tests came after the v2.11.13 + v2.11.14 upgrade.
+
+| When | Measured throughput | Status |
+|------|--------------------|--------|
+| October 2026 | ~16.8 tx/s sustained over 10.9 days; 98.1 tx/s burst for 88 s | Reached (history) |
+| 24 Nov 2026 — load test round 1 | ~126 tx/s sustained; ~134 tx/s peak (best 30 s); 9 validators; blocks 1.6 s ([post](https://x.com/TheFalconLedger/status/2125197323659591764)) | Reached |
+| 25 Nov 2026 — load test round 2 | **249 tx/s sustained; 306.7 tx/s peak (best 30 s)**; 9 validators; blocks ~1.6 s; 15-minute hold at 207.5 tx/s with blocks 97% full and zero missed turns ([post](https://x.com/TheFalconLedger/status/2125426625302925661)) | Reached |
 
 ### Message board
 - [x] Neon Postgres-backed community board (`/board`)
@@ -169,6 +179,7 @@ This roadmap covers the **web portal** (`Falcon-faucet-wallet`). Protocol papers
 
 | Date | Highlights |
 |------|------------|
+| Dec 2026 | Throughput milestones updated: November load tests, 249 tx/s sustained / 306.7 tx/s peak on Falcon testnet; whitepaper v5.3 |
 | Aug 2026 | 2300 dest-lock ETH/USDC + BTC; whitepaper v5.1; archive 1001 PDFs |
 | Jul 2026 | Permissionless lending, HF liquidation, multi-loan Positions, lending preflight APIs, whitepaper v2.5 |
 | Jul 2026 | Post-genesis issuer, lending amendments, bridge trust-line gate, PoPL LP participation, whitepaper v2.3 |
