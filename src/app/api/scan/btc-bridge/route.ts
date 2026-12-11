@@ -201,7 +201,7 @@ export async function GET(req: NextRequest) {
     }
     return NextResponse.json(
       {
-        error: 'Legacy network 1001 BTC bridge scan is retired. Use Falcon PL 2300.',
+        error: 'Legacy network 1001 BTC bridge scan is retired. Use Falcon testnet.',
         retired: true,
       },
       { status: 410 },

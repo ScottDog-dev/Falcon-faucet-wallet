@@ -27,7 +27,7 @@ tx_id     = hex(SHA-256(UTF-8(payload)))
 The node re-serialises the body it parsed, so field order and integer encoding
 must match; the SDK writes u64s as exact JSON integers (bigint/string inputs
 are fine, no JS-number rounding). `public_key` is the raw 897-byte key in hex
-(no `0xFB` prefix). Testnet `network_id` is 2300; default fee is 2.
+(no `0xFB` prefix). Falcon testnet `network_id` is 2300; default fee is 2.
 
 ## TypeScript
 

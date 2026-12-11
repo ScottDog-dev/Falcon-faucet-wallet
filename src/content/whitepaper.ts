@@ -1,8 +1,8 @@
 // Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 /** Falcon PL white paper — technical system paper for /whitepaper (v5.0) */
 
-export const WHITEPAPER_VERSION = '5.2'
-export const WHITEPAPER_DATE = '3 November 2026'
+export const WHITEPAPER_VERSION = '5.3'
+export const WHITEPAPER_DATE = '11 December 2026'
 
 export interface WhitepaperDownload {
   title: string
@@ -23,13 +23,13 @@ export const WHITEPAPER_DOWNLOADS: WhitepaperDownload[] = [
   },
   {
     title: 'Historical (1001) — Testnet E2E Report',
-    description: 'Falcon Ledger 1001 lock-mint stack. Not 2300 dest-lock.',
+    description: 'Falcon Ledger 1001 lock-mint stack. Not Falcon testnet dest-lock.',
     href: '/Docs/FALCON-TESTNET-E2E-REPORT.pdf',
     filename: 'FALCON-TESTNET-E2E-REPORT.pdf',
   },
   {
     title: 'Historical (1001) — Security Report — Wallet',
-    description: 'Passkey wallet on the 1001 fork. Not 2300 dest-lock.',
+    description: 'Passkey wallet on the 1001 fork. Not Falcon testnet dest-lock.',
     href: '/Docs/FALCON-SECURITY-REPORT-wallet-send-receive-backup-restore.pdf',
     filename: 'FALCON-SECURITY-REPORT-wallet-send-receive-backup-restore.pdf',
   },
@@ -144,7 +144,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
       },
       {
         type: 'p',
-        text: 'A seat is eligible for the lottery only if it is bonded, not jailed, and not benched as inactive (20 missed own turns; 2300 from height 420,000). A fresh mesh pong is permission to pack, not a lottery filter. Bond is a slash target and the entry ticket; from height 420,000 on 2300 every eligible seat has equal lottery odds. It is not an interest rate. The committee at each height is six frozen seats: one packer and five checkers. A ledger becomes *the* ledger when **four of those six** have signed it. Confirmation beyond that is a separate hard quorum of the bonded set and does not replace the certificate.',
+        text: 'A seat is eligible for the lottery only if it is bonded, not jailed, and not benched as inactive (20 missed own turns; Falcon testnet from height 420,000). A fresh mesh pong is permission to pack, not a lottery filter. Bond is a slash target and the entry ticket; from height 420,000 on Falcon testnet every eligible seat has equal lottery odds. It is not an interest rate. The committee at each height is six frozen seats: one packer and five checkers. A ledger becomes *the* ledger when **four of those six** have signed it. Confirmation beyond that is a separate hard quorum of the bonded set and does not replace the certificate.',
       },
       {
         type: 'bullets',
@@ -172,14 +172,14 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
       },
       {
         type: 'p',
-        text: 'Transactions are sequenced per account. The mempool is gossiped and size-capped (50,000 by default), kept in arrival order, and holds at most 64 pending transactions per account (sequence window 64). A transaction that fails permanently at pack is evicted and its id refused for 6 hours at the same tip; 2.10.4 adds disallowed sends to that class. An idle chain does not seal. Before height 755,000 empty bodies were rejected; from 755,000 (2.10.0) a packer that has just evicted permanently failing transactions and has nothing applicable may seal an empty fallback block so the height closes. Fees escalate with mempool utilisation (1× / 2× / 4× / 8× / 16× the base minimum at 25 / 50 / 75 / 90% full). From height 420,000 on 2300, 50% of each fee is burned, 30% goes to the proposer, and 20% enters the validator pot at epoch settle.',
+        text: 'Transactions are sequenced per account. The mempool is gossiped and size-capped (50,000 by default), kept in arrival order, and holds at most 64 pending transactions per account (sequence window 64). A transaction that fails permanently at pack is evicted and its id refused for 6 hours at the same tip; 2.10.4 adds disallowed sends to that class. An idle chain does not seal. Before height 755,000 empty bodies were rejected; from 755,000 (2.10.0) a packer that has just evicted permanently failing transactions and has nothing applicable may seal an empty fallback block so the height closes. Fees escalate with mempool utilisation (1× / 2× / 4× / 8× / 16× the base minimum at 25 / 50 / 75 / 90% full). From height 420,000 on Falcon testnet, 50% of each fee is burned, 30% goes to the proposer, and 20% enters the validator pot at epoch settle.',
       },
       {
         type: 'table',
         headers: ['Object', 'Rule'],
         rows: [
           ['Accounts', 'Falcon-512 identity; sequence number; multi-asset balances'],
-          ['Bond', 'On-chain lock; genesis seats 1,000 FPL; new seats need ApproveValidator admission and ≥ 50,000 FPL (2300, from 420,000); 14-day unbond'],
+          ['Bond', 'On-chain lock; genesis seats 1,000 FPL; new seats need ApproveValidator admission and ≥ 50,000 FPL (Falcon testnet, from 420,000); 14-day unbond'],
           ['Mempool', 'Capped (50,000); reject when full; arrival order; ≤ 64 pending per account; permanent failures evicted; fee tier from utilisation'],
           ['Ledger cap', 'Packer-side, not a verify rule: `--max-txs 0` on every live seat (core seats and the public profile), which selects the 400-tx safety cap (`PACK_DEFAULT_MAX_TXS`; `--max-txs N` > 0 overrides), plus a ~1 MB body budget; pack budget 4,000 ms on the core seats, 1,000 ms in the public profile'],
           ['Header time', '`sealed_at` ≥ parent and ≤ parent + 60 s; from 420,000 a checker also refuses a stamp > 5 s ahead of its clock (a 1 s step is always allowed)'],
@@ -209,7 +209,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
       },
       {
         type: 'p',
-        text: 'At each height the eligible set is the bonded, non-jailed, non-inactive seats (from 420,000 a v2 seat also needs ≥ 50,000 FPL). The lottery seed is SHA-256 of a tag, the network id, the open height, the committed tip seed, the previous packer, and the eligible set as `id:bond` sorted by id. The tip seed on 2300 is signature-free: SHA-256 of the tip’s parent hash, height and v4 header message (tx root, state root, skips, parent-cert hash, claim root, current-committee root), not the packer’s signature. Skips are not a direct seed input: seat n is drawn from `pick|seed|rank:n` with the seats already drawn excluded. Integer reduction (first 64 bits of the pick hash mod total weight) ranks packers: weighted by bond before height 420,000 on 2300, equal weight from 420,000. Honest nodes that share a tip compute the same ranking. Mesh pongs are pack **permission**, not election: an offline seat stays in the draw until it is benched as inactive, and its round is passed by view-change.',
+        text: 'At each height the eligible set is the bonded, non-jailed, non-inactive seats (from 420,000 a v2 seat also needs ≥ 50,000 FPL). The lottery seed is SHA-256 of a tag, the network id, the open height, the committed tip seed, the previous packer, and the eligible set as `id:bond` sorted by id. The tip seed on Falcon testnet is signature-free: SHA-256 of the tip’s parent hash, height and v4 header message (tx root, state root, skips, parent-cert hash, claim root, current-committee root), not the packer’s signature. Skips are not a direct seed input: seat n is drawn from `pick|seed|rank:n` with the seats already drawn excluded. Integer reduction (first 64 bits of the pick hash mod total weight) ranks packers: weighted by bond before height 420,000 on Falcon testnet, equal weight from 420,000. Honest nodes that share a tip compute the same ranking. Mesh pongs are pack **permission**, not election: an offline seat stays in the draw until it is benched as inactive, and its round is passed by view-change.',
       },
       {
         type: 'code',
@@ -217,7 +217,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
       },
       {
         type: 'p',
-        text: 'The round’s proposer packs applicable mempool transactions under its pack budget (4,000 ms on the core seats, 1,000 ms in the public install profile) and proposes a body. In round 0 it waits until 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at) (`--min-block-interval-ms 2500`, capped at one live pack window, pack budget + 2.3 s: 6.3 s on the core seats, 3.3 s in the public profile) unless its mempool already holds a full block; later rounds do not wait. Every full node verifies parent, height, packer identity, Falcon-512 seal, transaction signatures, and the resulting state root. Soft votes pipeline the body; the height commits when four committee members have signed in one round. From height 369,998 on 2300 (Phase 2) OK votes are scoped to (height, round) (`pl-ok:v2`); heights 371,037–374,999 were signed with the legacy `pl-ok:v1` payload during a pause, and round-scoped votes resumed at 375,000. The next ledger records that certificate as `parent_cert`. Height 1 has no parent certificate.',
+        text: 'The round’s proposer packs applicable mempool transactions under its pack budget (4,000 ms on the core seats, 1,000 ms in the public install profile) and proposes a body. In round 0 it waits until 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at) (`--min-block-interval-ms 2500`, capped at one live pack window, pack budget + 2.3 s: 6.3 s on the core seats, 3.3 s in the public profile) unless its mempool already holds a full block; later rounds do not wait. Every full node verifies parent, height, packer identity, Falcon-512 seal, transaction signatures, and the resulting state root. Soft votes pipeline the body; the height commits when four committee members have signed in one round. From height 369,998 on Falcon testnet (Phase 2) OK votes are scoped to (height, round) (`pl-ok:v2`); heights 371,037–374,999 were signed with the legacy `pl-ok:v1` payload during a pause, and round-scoped votes resumed at 375,000. The next ledger records that certificate as `parent_cert`. Height 1 has no parent certificate.',
       },
       {
         type: 'table',
@@ -250,7 +250,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
       },
       {
         type: 'code',
-        text: '1. Generate a Falcon-512 identity.\n2. Obtain ApproveValidator admission, fund the account and submit Bond\n   (≥ 50,000 FPL for new seats on 2300).\n3. Wait until that Bond is packed — the registry now includes the seat.\n4. Start the node with --join against published seeds.\n5. If tip = 0 or lag ≥ 2,048: pull a join-snap from an archive\n   (tip state + 128 ledgers). Snapshots are not a live feed.\n6. Close the residual gap with certified NeedLedgers.\n7. Pong at the mesh tip. Only then may the seat pack.\n8. To leave: RequestUnbond → 14-day cooldown → CompleteUnbond.',
+        text: '1. Generate a Falcon-512 identity.\n2. Obtain ApproveValidator admission, fund the account and submit Bond\n   (≥ 50,000 FPL for new seats on Falcon testnet).\n3. Wait until that Bond is packed — the registry now includes the seat.\n4. Start the node with --join against published seeds.\n5. If tip = 0 or lag ≥ 2,048: pull a join-snap from an archive\n   (tip state + 128 ledgers). Snapshots are not a live feed.\n6. Close the residual gap with certified NeedLedgers.\n7. Pong at the mesh tip. Only then may the seat pack.\n8. To leave: RequestUnbond → 14-day cooldown → CompleteUnbond.',
       },
       {
         type: 'p',
@@ -282,9 +282,9 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
       {
         type: 'bullets',
         items: [
-          'Domain-separated payloads for LedgerOk (round-scoped `pl-ok:v2` on 2300 from 369,998), SkipPacker, ViewChange, and OnlineSetVote.',
-          'Implementation: Falcon-512 detached signatures via `pqcrypto-falcon` 0.3. An account tx is checked against the account’s on-chain key when it has one. From height 520,000 on 2300 Merkle batch bodies carry every sender signature and key, and receivers re-check them.',
-          'Key binding on 2300: from 470,000 the sender key is recorded on the account. From 571,000 an account’s first key binds only if the id is that key’s classic address or a funder committed its hash with `PayToKey`. From 692,000 sender verification, key binding and consensus signatures read only on-chain keys and the seat registry, never a node-local key ring. Seat keys and account keys are separate.',
+          'Domain-separated payloads for LedgerOk (round-scoped `pl-ok:v2` on Falcon testnet from 369,998), SkipPacker, ViewChange, and OnlineSetVote.',
+          'Implementation: Falcon-512 detached signatures via `pqcrypto-falcon` 0.3. An account tx is checked against the account’s on-chain key when it has one. From height 520,000 on Falcon testnet Merkle batch bodies carry every sender signature and key, and receivers re-check them.',
+          'Key binding on Falcon testnet: from 470,000 the sender key is recorded on the account. From 571,000 an account’s first key binds only if the id is that key’s classic address or a funder committed its hash with `PayToKey`. From 692,000 sender verification, key binding and consensus signatures read only on-chain keys and the seat registry, never a node-local key ring. Seat keys and account keys are separate.',
           'Voter identity must match the key. Empty, unknown, jailed, or unbonded voters do not count.',
           'Local, deterministic verification. No external signing service on the consensus path.',
           'Public binaries refuse development HMAC keys unless `--allow-dev-crypto` is set.',
@@ -319,7 +319,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
       },
       {
         type: 'p',
-        text: 'Treasury funds leave only through protocol epoch emission. There is no human withdrawal key. Emission follows Continuous Inflationary Decline: a declining share of remaining treasury (first claimable epoch 30 bps). The epoch is **7 days**. From the bridge height the operator bucket is carved first; the 55 / 5 / 20 / 20 split applies to the rest, so the effective shares are 5 + 52.25 + 4.75 + 19 + 19 = 100%. Before 692,000 there was no carve and the split was 55 / 5 / 20 / 20. Pre-public testnet **2300** pays from **epoch 1**. Mainnet keeps a bootstrap: epochs 1–7 emit nothing, first claim at epoch 8. Claims are pull-based.',
+        text: 'Treasury funds leave only through protocol epoch emission. There is no human withdrawal key. Emission follows Continuous Inflationary Decline: a declining share of remaining treasury (first claimable epoch 30 bps). The epoch is **7 days**. From the bridge height the operator bucket is carved first; the 55 / 5 / 20 / 20 split applies to the rest, so the effective shares are 5 + 52.25 + 4.75 + 19 + 19 = 100%. Before 692,000 there was no carve and the split was 55 / 5 / 20 / 20. Pre-public **Falcon testnet** pays from **epoch 1**. Mainnet keeps a bootstrap: epochs 1–7 emit nothing, first claim at epoch 8. Claims are pull-based.',
       },
       {
         type: 'table',
@@ -371,11 +371,11 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
     blocks: [
       {
         type: 'p',
-        text: 'Native FPL sits beside represented assets from hardcoded rails. On public testnet **2300**, ETH and USDC enter through a **dest-lock** Ethereum contract with no owner and no admin withdraw. BTC enters a BitVM2 instance (NUMS key-path dead). Peg-out is a claimer dest-lock Kickoff, then the user’s Bitcoin key after CSV. Setup n-of-n is used once to presign Challenge/abort, then those secrets are wiped. Live Kickoff is not FROST and not a federated operator withdraw key. After Kickoff, only dest CHECKSIG (CSV) or a published abort can spend the claim. This paper does not claim an external audit.',
+        text: 'Native FPL sits beside represented assets from hardcoded rails. On **Falcon testnet**, ETH and USDC enter through a **dest-lock** Ethereum contract with no owner and no admin withdraw. BTC enters a BitVM2 instance (NUMS key-path dead). Peg-out is a claimer dest-lock Kickoff, then the user’s Bitcoin key after CSV. Setup n-of-n is used once to presign Challenge/abort, then those secrets are wiped. Live Kickoff is not FROST and not a federated operator withdraw key. After Kickoff, only dest CHECKSIG (CSV) or a published abort can spend the claim. This paper does not claim an external audit.',
       },
       {
         type: 'table',
-        headers: ['Rail (2300 testnet)', 'Role'],
+        headers: ['Rail (Falcon testnet)', 'Role'],
         rows: [
           ['Falcon PL', 'Settlement, FPL, lending, AMM, rewards'],
           ['Bitcoin testnet', 'BitVM2 instance + dest-lock Kickoff (FBTC); no FROST'],
@@ -387,7 +387,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
       },
       {
         type: 'p',
-        text: 'From height 800,000 on 2300 (2.10.4) the ledger also runs a limit order book for `<ASSET>-FPL` pairs: `PlaceLimitOrder` / `CancelOrder` escrow inside the order, matching runs in transaction apply on every seat with price-time priority, and each swap takes the better of book and AMM. A per-ledger hook fills orders the AMM price has crossed and expires old ones. Supported rails are genesis- or governance-listed. Arbitrary user-added bridges are not a day-one path. Public mint of native FPL remains epoch settlement only. Live addresses and the trust model: portal `docs/BRIDGES-2300.md` and Falcon-PL `docs/BRIDGES_2300_STATUS.md`.',
+        text: 'From height 800,000 on Falcon testnet (2.10.4) the ledger also runs a limit order book for `<ASSET>-FPL` pairs: `PlaceLimitOrder` / `CancelOrder` escrow inside the order, matching runs in transaction apply on every seat with price-time priority, and each swap takes the better of book and AMM. A per-ledger hook fills orders the AMM price has crossed and expires old ones. Supported rails are genesis- or governance-listed. Arbitrary user-added bridges are not a day-one path. Public mint of native FPL remains epoch settlement only. Live addresses and the trust model: portal `docs/BRIDGES-2300.md` and Falcon-PL `docs/BRIDGES_2300_STATUS.md`.',
       },
     ],
   },
@@ -397,7 +397,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
     blocks: [
       {
         type: 'p',
-        text: '**Bridge operators** (BitVM2, `operator_registry.rs`) are outside parties that front BTC withdrawals with their own BTC. They are then reimbursed from the locked deposit through the presigned peg-out graph (Take1/Take2). The BTC4 rail is **trust-minimised**: Falcon holds no BTC and no keys, and operators have no keys or votes over funds. BTC moves only through presigned graphs. On 2300 the `Operator*` transactions are refused below the bridge height (692,000). The three registered operators (`fpl-op-falcon1`, `fpl-op-falcon2`, `fpl-op-brain`, each bonded 5,000 FPL) are currently run by Scott Thomas Reynolds. Outside operators can join: any account can send `OperatorRegister` with its own BTC x-only key and a bond of at least 5,000 FPL (`min_bond`, 100% slashable on a proven bad payout).',
+        text: '**Bridge operators** (BitVM2, `operator_registry.rs`) are outside parties that front BTC withdrawals with their own BTC. They are then reimbursed from the locked deposit through the presigned peg-out graph (Take1/Take2). The BTC4 rail is **trust-minimised**: Falcon holds no BTC and no keys, and operators have no keys or votes over funds. BTC moves only through presigned graphs. On Falcon testnet the `Operator*` transactions are refused below the bridge height (692,000). The three registered operators (`fpl-op-falcon1`, `fpl-op-falcon2`, `fpl-op-brain`, each bonded 5,000 FPL) are currently run by Scott Thomas Reynolds. Outside operators can join: any account can send `OperatorRegister` with its own BTC x-only key and a bond of at least 5,000 FPL (`min_bond`, 100% slashable on a proven bad payout).',
       },
       {
         type: 'table',
@@ -520,7 +520,17 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
     blocks: [
       {
         type: 'p',
-        text: 'The pack budget is a **maximum** packing window (4,000 ms on the core seats, 1,000 ms in the public profile), not a fixed close clock. The round-0 packer waits until 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at) unless a full block is waiting, so a busy chain closes a height every few seconds. When there is no work, the chain does not mint empty height. Block time is not a fixed interval. (a) Under load the round-0 proposer waits until 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at), unless its mempool already holds a full block (400 txs) or the height is past a skip or round change; then it seals at once, so busy heights close as fast as pack, gossip and 4-of-6 votes allow. (b) When traffic is quiet a proposer with no applicable transaction does not seal: no clock, timeout or heartbeat makes a block. A lone transaction arriving later than 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at) is sealed straight away, so one transaction a minute gives roughly one block a minute. The only empty block (from 755,000) is a fallback: a proposer that has just evicted permanently failing transactions at that height and has nothing else applicable may seal it once, so the height closes. (c) The block gaps below are dated examples, not a specification. Figures below are measured unless marked projected.',
+        text: 'The pack budget is a **maximum** packing window (4,000 ms on the core seats, 1,000 ms in the public profile), not a fixed close clock. The round-0 packer waits until 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at) unless a full block is waiting, so a busy chain closes a height every few seconds. When there is no work, the chain does not mint empty height. Block time is not a fixed interval. (a) Under load the round-0 proposer waits until 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at), unless its mempool already holds a full block (400 txs) or the height is past a skip or round change; then it seals at once, so busy heights close as fast as pack, gossip and 4-of-6 votes allow. (b) When traffic is quiet a proposer with no applicable transaction does not seal: no clock, timeout or heartbeat makes a block. A lone transaction arriving later than 2.5 s after this seat committed the previous block and opened the height (its own clock, not the block’s sealed_at) is sealed straight away, so one transaction a minute gives roughly one block a minute. The only empty block (from 755,000) is a fallback: a proposer that has just evicted permanently failing transactions at that height and has nothing else applicable may seal it once, so the height closes. (c) The block gaps below are dated examples, not a specification. Figures below are measured unless marked projected. Since v5.2, Falcon testnet has climbed well past the October figures: the November 2026 load tests measured about 126 tx/s sustained (round 1, 24 Nov) and 249 tx/s sustained with a 306.7 tx/s peak (round 2, 25 Nov), all with post-quantum Falcon-512 signatures. The October rows are kept below as history.',
+      },
+      {
+        type: 'table',
+        headers: ['Stage', 'Measured throughput', 'Details'],
+        rows: [
+          ['October 2026 — sustained', '~16.8 tx/s for 10.9 days', '10–21 Oct 2026, mostly Falcon’s own load generator offering 20 tx/s. See the October rows below'],
+          ['October 2026 — burst', '98.1 tx/s for 88 s', '13 Oct 2026, short burst, not a sustained rate. See the October rows below'],
+          ['Load test round 1 — 24 Nov 2026', '~126 tx/s sustained; ~134 tx/s peak (best 30 s)', 'After the v2.11.13 + v2.11.14 upgrade. Two senders ramping to 140 tx/s across 9 validators; blocks 1.6 s (down from ~11 s). The test senders, not the chain, were the limit (@TheFalconLedger, 24 Nov 2026: https://x.com/TheFalconLedger/status/2125197323659591764)'],
+          ['Load test round 2 — 25 Nov 2026', '249 tx/s sustained; 306.7 tx/s peak (best 30 s)', '9 validators, blocks ~1.6 s. A separate 15-minute hold ran at 207.5 tx/s with blocks 97% full and zero missed turns. Pre-pack signature checks were 95% faster (567 ms to 31 ms per 400 txs). All with Falcon-512 signatures on Falcon testnet (@TheFalconLedger, 25 Nov 2026: https://x.com/TheFalconLedger/status/2125426625302925661)'],
+        ],
       },
       {
         type: 'table',
@@ -532,17 +542,17 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
           ['Transactions / ledger', '400 on every live seat', '`--max-txs 0` = 400-tx safety cap, packer-side, plus ~1 MB body budget. Largest block in heights 706,466–796,393: 330 txs'],
           ['Mempool', '50,000', 'Reject when full'],
           ['Cumulative (3 Nov 2026)', '27,835,801 txs in 796,352 ledgers', 'v1 archive counters at 20:58 GMT, chain age 79 d 22 h: about 4.0 tx/s averaged over the whole chain. Not continuous: the chain nearly halted from 21 Sep to 6 Oct 2026 (about 6,200 heights in 15 days) and stalled for about 4.4 h on 21–22 Oct'],
-          ['Measured sustained', '~16.8 tx/s for 10.9 days', '10 Oct 09:51 – 21 Oct 06:56 UTC: 15.81 million txs sealed, from v1/falcon-node snapshot counters. Load came mostly from Falcon’s own load generator offering 20 tx/s; its accepted submissions averaged 19.4 tx/s (median 19.8) on 13–15 Oct'],
+          ['October 2026 — measured sustained', '~16.8 tx/s for 10.9 days', '10 Oct 09:51 – 21 Oct 06:56 UTC: 15.81 million txs sealed, from v1/falcon-node snapshot counters. Load came mostly from Falcon’s own load generator offering 20 tx/s; its accepted submissions averaged 19.4 tx/s (median 19.8) on 13–15 Oct'],
           ['After 21 Oct', '~4–11 tx/s', 'Daily averages from 22 Oct to 3 Nov. Blocks still had room (mean 55–81 txs, max 330, cap 400) and the mempool stayed small (median 60–165), but rounds slowed from ~18 to 4–8 blocks a minute. The load generator sat at its own in-flight limit (20 wallets × 16), and from 23 to 29 Oct one of its target seats (v11) refused connections. Since this was client-side throttling plus slower rounds, it is not a full-block limit. The slowdown began on 16 Oct, before the 21 Oct outage'],
-          ['Measured soak', '20 tx/s for ~15 h', 'Over 1 million transactions, modest hardware (October 2026)'],
-          ['Measured burst', '98.1 tx/s for 88 s', 'Testnet 2300, 13 Oct 2026 06:55–06:57 UTC, heights 501,209–501,232: 24 blocks, 8,634 txs, 400-tx per-block cap, Merkle batches: each body carried every sender’s Falcon-512 signature, verified by receivers, plus the packer’s single signature over `payload_root|sig_root`. This was before 520,000, so keeping those signatures was the packer’s choice, not yet a validity rule (stripped bodies below 520,000 still verify). Seven validators/hubs and two lite nodes on 2–12-core hosts; 120 wallets offering 200 tx/s into one hub. Short burst, not a sustained rate (Falcon-PL docs/ops/THROUGHPUT-2300-IMPLEMENTATION.md)'],
+          ['October 2026 — measured soak', '20 tx/s for ~15 h', 'Over 1 million transactions, modest hardware (October 2026)'],
+          ['October 2026 — measured burst', '98.1 tx/s for 88 s', 'Falcon testnet, 13 Oct 2026 06:55–06:57 UTC, heights 501,209–501,232: 24 blocks, 8,634 txs, 400-tx per-block cap, Merkle batches: each body carried every sender’s Falcon-512 signature, verified by receivers, plus the packer’s single signature over `payload_root|sig_root`. This was before 520,000, so keeping those signatures was the packer’s choice, not yet a validity rule (stripped bodies below 520,000 still verify). Seven validators/hubs and two lite nodes on 2–12-core hosts; 120 wallets offering 200 tx/s into one hub. Short burst, not a sustained rate (Falcon-PL docs/ops/THROUGHPUT-2300-IMPLEMENTATION.md)'],
           ['Block gap, heavy load (example)', '~4.1 s mean, ~3.8 s median', '13 Oct 07:10 – 21 Oct 06:56 UTC, heights 501,458–668,144, load generator offering 20 tx/s; median of 30 s samples. 10 Oct 09:51 – 21 Oct 06:56 by snapshot heights: 4.07 s mean'],
           ['Block gap, lighter load (example)', '~7.9 s mean, ~7.5 s median', '2 Nov 21:00 – 3 Nov 21:00 UTC, heights 785,465–796,362, about 10 tx/s offered; median of 30 s samples. Live sample 3 Nov 20:36–20:42 GMT: 40 blocks in 311 s (7.8 s)'],
         ],
       },
       {
         type: 'p',
-        text: 'Verify cost, committee fan-out, and host memory dominate before the signature scheme itself becomes a law of nature. Resource exhaustion (RAM) is a capacity limit, not a second history. Any throughput above the measured soak is projected, not measured, and is not used as a product number.',
+        text: 'Verify cost, committee fan-out, and host memory dominate before the signature scheme itself becomes a law of nature. Resource exhaustion (RAM) is a capacity limit, not a second history. The November 2026 load tests above are the latest measured results. Anything beyond them would be projected, not measured, and is not used as a product number.',
       },
     ],
   },
@@ -557,7 +567,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
       },
       {
         type: 'p',
-        text: 'The live pre-public beta is network **2300**. It is a genesis of this protocol, not a mainnet, and not a cash market. Mainnet follows a published ceremony, freeze pin, and external audit.',
+        text: 'The live pre-public beta is **Falcon testnet**. It is a genesis of this protocol, not a mainnet, and not a cash market. Mainnet follows a published ceremony, freeze pin, and external audit.',
       },
     ],
   },

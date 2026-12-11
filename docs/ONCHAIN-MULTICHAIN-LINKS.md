@@ -5,7 +5,7 @@ native BTC, ETH, USDC (and BNB, XRP) to any Falcon user by Falcon name.
 
 ## Source of truth
 
-`Account.external_addrs` on Falcon PL (tx `SetExternalAddrs`, live on 2300
+`Account.external_addrs` on Falcon PL (tx `SetExternalAddrs`, live on Falcon testnet
 since height 755,000, signed by the account's own Falcon key). Native
 send-by-name and the tBTC faucet read **only** this map.
 
@@ -37,7 +37,7 @@ USDC sends by name use the `eth` link; BNB uses `bnb`, falling back to `eth`.
 ## What still uses the off-chain name record
 
 - Name reservation / activation / availability (`name-reserve`,
-  `name-activate`, `name-status`) — names are not on-chain on 2300
+  `name-activate`, `name-status`) — names are not on-chain on Falcon testnet
   (`name_status` is `none` for every account).
 - Faucet `PayToKey` key commitment for a new name (`nameKeyOnFile`,
   `pl-faucet-drip.ts`, faucet route) — reads the stored public key
