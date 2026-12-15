@@ -22,6 +22,13 @@ export const WHITEPAPER_DOWNLOADS: WhitepaperDownload[] = [
     format: 'MD',
   },
   {
+    title: 'Falcon PL — PQ Bridge (N=6) Test Report',
+    description: 'Post-quantum STARK bridge on Falcon testnet: 6 headers per proof, measured gas, the cheat-test results, and the Sepolia testnet deployment.',
+    href: '/Docs/FALCON-PQ-BRIDGE-N6-TEST-REPORT.md',
+    filename: 'FALCON-PQ-BRIDGE-N6-TEST-REPORT.md',
+    format: 'MD',
+  },
+  {
     title: 'Historical (1001) — Testnet E2E Report',
     description: 'Falcon Ledger 1001 lock-mint stack. Not Falcon testnet dest-lock.',
     href: '/Docs/FALCON-TESTNET-E2E-REPORT.pdf',
