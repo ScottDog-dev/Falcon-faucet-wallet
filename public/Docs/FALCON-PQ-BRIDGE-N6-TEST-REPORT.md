@@ -21,7 +21,7 @@ Section 3 explains why live costs differ from the local figure, and section 3.2 
 | Gas per header, including submit: live on Sepolia, first run | **3,083,983** (about 22% above the local test figure) |
 | Gas per header, including submit: live on Sepolia, current best | **2,777,325** (about 10% below the first live run) |
 | Proof size | about 124 KB (123,656 B; the verify transaction carries 96,196 B) |
-| Proving a batch | about 10 minutes (about 9.7 min), peak about 35 GB of RAM (34.79 GB) |
+| Proving a batch | about 10 minutes (about 9.7 min), peak about 35 GB of RAM (34.79 GB), on a single AMD Ryzen AI MAX+ 395 machine with 120 GB of unified memory, CPU only (no GPU acceleration) |
 | Verifier size | 24,567 bytes (9 bytes under the EIP-170 limit) |
 | Security, outer proof | 104 claimed / 68 provable bits |
 | Security, inner proof | 106 claimed / 66 provable bits |
@@ -166,7 +166,7 @@ The honest N=6 proof was accepted, and so was an honest 2-chunk N=6 proof. A tam
 
 - **Not audited.** This is testnet research code, and it isn't on Ethereum mainnet.
 - **Provable security floor of 66–68 bits.** The "claimed" figures rely on a conjecture, and some strong forms of that conjecture have recently been shown to fail for certain parameters. Raising the provable level costs more queries, and so more gas and calldata.
-- **Proving cost.** About 10 minutes and about 35 GB of RAM per 6-header batch on our machine.
+- **Proving cost.** About 10 minutes and about 35 GB of RAM per 6-header batch, on a single AMD Ryzen AI MAX+ 395 machine with 120 GB of unified memory, CPU only (no GPU acceleration).
 - **Latency.** Batching means waiting for 6 headers.
 
 ## 6. Links
