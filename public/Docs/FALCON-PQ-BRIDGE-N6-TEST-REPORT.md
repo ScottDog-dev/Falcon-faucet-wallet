@@ -4,15 +4,20 @@
 
 This report covers the post-quantum STARK bridge work on Falcon testnet. Falcon testnet validators sign block headers with Falcon-512, a post-quantum lattice signature. A STARK proof shows that at least 4 of the 6 committee members signed, and our own Solidity verifier checks that proof on Ethereum. There is no trusted setup, and no extra committee or multisig vouches for headers on the Ethereum side.
 
-All figures below are measured. The local figures come from a local EVM (anvil). The Sepolia figures come from the receipts of a public Sepolia testnet deployment.
+All figures below are measured. There are two gas numbers, and we keep them apart on purpose:
+
+- **Local test figure: 2,536,967 gas per header.** Measured on a local test chain (anvil), which we use for repeatable engineering tests.
+- **Live Sepolia cost: 3,083,983 gas per header.** Measured from the receipts of a real deployment on the public Sepolia testnet. This is the number to use when you ask what it costs on a live Ethereum test network today.
+
+Section 3 explains the difference.
 
 ## 1. Summary
 
 | Item | Measured result |
 |---|---|
 | Batch size | 6 headers per proof (N=6, the chosen batch size) |
-| Gas per header, including submit (local EVM) | **2,536,967** |
-| Gas per header, including submit (Sepolia) | **3,083,983** |
+| Gas per header, including submit: local test chain | **2,536,967** |
+| Gas per header, including submit: live on Sepolia | **3,083,983** (about 22% above the local test figure) |
 | Proof size | about 124 KB (123,656 B; the verify transaction carries 96,196 B) |
 | Proving a batch | about 10 minutes (about 9.7 min), peak about 35 GB of RAM (34.79 GB) |
 | Verifier size | 24,567 bytes (9 bytes under the EIP-170 limit) |
@@ -21,7 +26,9 @@ All figures below are measured. The local figures come from a local EVM (anvil).
 | Foundry tests | 134 of 134 passing |
 | Cheat proofs | 14 of 14 rejected; the honest proof accepted |
 
-## 2. The gas journey
+## 2. The gas journey (local test chain)
+
+The journey and batching figures in this section are local test-chain measurements.
 
 | Step | Gas per header (incl. submit) |
 |---|---|
@@ -39,7 +46,7 @@ Batching shares the outer STARK verification cost across the headers in a batch:
 | **6 (chosen)** | **2,536,967** |
 | 11 | 2,225,046 |
 
-A larger batch lowers gas per header but adds latency and prover memory. We chose N=6 as the balance.
+A larger batch lowers gas per header but adds latency and prover memory. (These are local test-chain numbers; the live Sepolia cost at N=6 is 3,083,983.) We chose N=6 as the balance.
 
 At N=6 the local gas splits as: stageHeaders 8,366,418, stageInner 1,880,816, verifyTx 4,129,878 and submitHeaders 844,688.
 
@@ -69,7 +76,35 @@ All 49 transactions succeeded (blocks 12,342,484 to 12,342,538), using 162,124,8
 
 **Gas per header on Sepolia:** (stageHeaders + stageInner + verifyTx + submitHeaders) / 6 = 18,503,898 / 6 = **3,083,983**.
 
-That is higher than the 2,536,967 measured on the local EVM for the same four steps. Most of the difference is in verifyTx (6,171,544 on Sepolia against 4,129,878 locally). The contract deployments also cost several times more on Sepolia than locally. We haven't yet pinned down the cause, so for public Sepolia figures we quote the Sepolia receipts.
+That is higher than the 2,536,967 local test figure for the same four steps. Most of the difference is in verifyTx (6,171,544 on Sepolia against 4,129,878 locally). The contract deployments also cost several times more on Sepolia than locally. Section 3.1 explains why.
+
+### 3.1 Why Sepolia costs more than the local test chain
+
+We found the cause by measuring, not guessing. Sepolia's current fork prices three things higher than the rules our local test chain uses. We checked each with the node's own gas estimates (no extra transactions sent) and against the receipts above:
+
+| Rule | Local test chain | Sepolia today | What it hits |
+|---|---|---|---|
+| Calldata floor, per byte | 40 gas | 64 gas (plus a 15,000 base cost instead of 21,000) | verifyTx and stageInner |
+| Code deposit, per byte of deployed contract | about 200 gas | about 1,543 gas | all contract deployments |
+| Creating a new storage slot | about 22,100 gas | about 111,000 gas | constructors, registerKey, submitHeaders |
+
+How these line up with the receipts:
+
+- **verifyTx** carries 96,196 bytes of proof. On Sepolia it is charged purely by the calldata floor: 15,000 + 64 × 96,196 = 6,171,544, exactly what the receipt shows. Its computation is cheaper than that floor, so the floor sets the price. Locally the same call cost 4,129,878.
+- **stageInner** works the same way: 15,000 + 64 × 33,252 = 2,143,128, exactly the receipt (1,880,816 locally).
+- **stageHeaders and submitHeaders** are dominated by computation and storage rather than calldata, so they moved by less (8,712,998 against 8,366,418, and 1,476,228 against 844,688).
+- **Deployments** cost about 6 to 7 times more, mainly because each deployed byte costs about 1,543 gas instead of about 200. The 24,567-byte verifier alone accounts for about 37.9 million gas of its 43.2 million deploy cost. These are one-off costs, not per batch.
+
+Sepolia's node reports a fork activated on 6 October 2026. Its behaviour matches the calldata and state-creation repricing in the proposals for the next Ethereum upgrade, but we measured the numbers and have not tied them to a specific rule set. Our local tool (anvil 1.8.5) does not model these new prices, even when set to its newest fork, so we could not reproduce Sepolia locally. The arithmetic above is how we reconcile the two. Ethereum mainnet's rules at the time of any future deployment may differ again, so we treat Sepolia as our best live reference, not a mainnet forecast.
+
+### 3.2 A possible saving (a plan, not yet live)
+
+The proof's calldata is the main lever, because verifyTx is priced by its byte count on Sepolia.
+
+- **Trimming repeated data in the proof isn't worth it.** Only 53 of the 3,006 32-byte words in verifyTx are repeats, which is about 1,700 bytes, or roughly 110,000 gas (under 2%).
+- **Merging transactions looks worthwhile.** The calldata floor is charged per transaction as a minimum, so if verifyTx's computation shares a transaction with stageHeaders (which is computation-heavy), the floor is covered by work we already pay for. From the Sepolia receipts, we estimate that this would save roughly 2 million gas per batch, which is about 0.33 million per header, bringing the live figure towards 2.7 million per header. The merged transaction would carry about 123.6 KB of calldata and roughly 12.8 million gas, inside both the 16.78 million per-transaction gas cap and the usual 128 KB transaction-size limit, although with limited room.
+
+This is an estimate from arithmetic on the receipts. We have **not** built or measured it, it needs a contract change and a fresh review, and nothing has been redeployed. Today's live figure remains 3,083,983 per header.
 
 ## 4. Trying to break it: the N=6 cheat matrix
 
@@ -113,5 +148,6 @@ The honest N=6 proof was accepted, and so was an honest 2-chunk N=6 proof. A tam
 ## 6. Links
 
 - Code (draft PR): https://github.com/ScottDog-dev/Falcon-PL/pull/85
+- Licence: the source is public for review and research. All rights are reserved, and no licence to use, copy or deploy it is granted without permission (see the LICENSE file in the repository).
 - Sepolia: verifier [StarkVerifierW2](https://sepolia.etherscan.io/address/0x2c189d9cf6a8ccf34202ff43c484e37e59a4cb57) · bridge [FalconStarkBridge](https://sepolia.etherscan.io/address/0x5a35febf9d3c19f8397d1ebbccb9c3efd85cde53) · proof verification [verifyTx](https://sepolia.etherscan.io/tx/0xb981940ad26e458674cf01f403ff77c025193db08c51f432fd1371c5127174ad) · batch accepted [submitHeaders](https://sepolia.etherscan.io/tx/0xa59beacbe47dad475980e7fbf67918a1fb05ffe74f35bfef5b2936d4275b56ea)
 - Falcon: https://falcon-fpl.com · Discord: https://discord.gg/rP7M5fG9ja
