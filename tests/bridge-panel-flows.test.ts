@@ -53,10 +53,48 @@ describe('ETH bridge V3 peg-in', () => {
       return { ...real, JsonRpcProvider: FakeProvider, Wallet: FakeWallet, Contract: FakeContract }
     })
     const { depositEthDestLock, dest20FromAccount } = await import('@/lib/pl-dest-lock')
-    const out = await depositEthDestLock({ cfg: liveCfg as never, evmPrivateKey: '0x' + '01'.repeat(32), amountEth: '0.01', plAccount: 'mmeth01' })
+    // Deposit mechanics, with the v3 deposit pause explicitly lifted.
+    const openCfg = { ...(liveCfg as object), v3_deposits_paused: false }
+    const out = await depositEthDestLock({ cfg: openCfg as never, evmPrivateKey: '0x' + '01'.repeat(32), amountEth: '0.01', plAccount: 'mmeth01' })
     expect(calls).toEqual([{ to: V3, dest20: dest20FromAccount('mmeth01'), value: 10n ** 16n }])
     expect(out.v3DepositId).toBe(depositId)
     vi.doUnmock('ethers')
+  })
+})
+
+describe('v3 Sepolia deposits paused', () => {
+  it('live config pauses new v3 deposits and keeps the V3 claim/refund bridge configured', async () => {
+    const { v3DepositsPaused, v3DepositsPausedNotice, PL2300_BRIDGE_FALLBACK } = await import('@/lib/pl-dest-lock')
+    const { qcV3Bridge } = await import('@/lib/pl-v3-claims')
+    expect((liveCfg as { v3_deposits_paused?: boolean }).v3_deposits_paused).toBe(true)
+    expect(v3DepositsPaused(liveCfg as never)).toBe(true)
+    expect(v3DepositsPaused(PL2300_BRIDGE_FALLBACK)).toBe(true)
+    expect(v3DepositsPaused(null)).toBe(true)
+    expect(v3DepositsPaused({ v3_deposits_paused: false } as never)).toBe(false)
+    expect(v3DepositsPausedNotice(liveCfg as never)).toBe(
+      'v3 Sepolia bridge deposits are paused ahead of the new Base bridge launch; existing claims and refunds remain open',
+    )
+    // Refunds and claims still resolve FalconQcBridgeV3.
+    expect(qcV3Bridge(liveCfg as never)).toBe(V3)
+  })
+
+  it('depositEthDestLock refuses before sending anything while paused', async () => {
+    const { depositEthDestLock } = await import('@/lib/pl-dest-lock')
+    await expect(
+      depositEthDestLock({ cfg: liveCfg as never, evmPrivateKey: '0x' + '01'.repeat(32), amountEth: '0.01', plAccount: 'mmeth01' }),
+    ).rejects.toThrow(/v3 Sepolia bridge deposits are paused/)
+    const { depositUsdcDestLock } = await import('@/lib/pl-dest-lock')
+    await expect(
+      depositUsdcDestLock({ cfg: liveCfg as never, evmPrivateKey: '0x' + '01'.repeat(32), amountUsdc: '1', plAccount: 'mmeth01' }),
+    ).rejects.toThrow(/v3 Sepolia bridge deposits are paused/)
+  })
+
+  it('panel disables Bridge in for paused v3 deposits and leaves refunds and pending claims rendered', () => {
+    const panel = src('src/components/BridgeDepositPanel.tsx')
+    expect(panel).toMatch(/const v3DepositsArePaused = v3DepositRoute && v3DepositsPaused\(/)
+    expect(panel).toMatch(/disabled=\{\s*busy \|\|\s*v3DepositsArePaused \|\|/)
+    expect(panel).toContain('<V3RefundClaim')
+    expect(panel).toContain('<PendingWithdrawals')
   })
 })
 
