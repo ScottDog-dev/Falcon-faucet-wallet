@@ -11,11 +11,16 @@ import {
   baseVaultReady,
   claimBaseWithdrawal,
   depositBase,
+  fetchBaseClaims,
+  fetchBaseProofBundle,
   fetchBaseSepoliaConfig,
   fetchCheckpointStatus,
+  fmtEth,
+  fmtUsdc,
   formatCountdown,
   parseClaimBundle,
   BASE_SEPOLIA_DEFAULTS,
+  type BaseClaimSummary,
   type BaseSepoliaBridgeConfig,
   type CheckpointStatus,
 } from '@/lib/base-bridge'
@@ -32,6 +37,10 @@ export function BaseBridgePanel({ wallet }: { wallet: StoredWallet }) {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   const [asset, setAsset] = useState<'ETH' | 'USDC'>('ETH')
   const [amount, setAmount] = useState('')
+  const [claims, setClaims] = useState<BaseClaimSummary[]>([])
+  const [proofApiReady, setProofApiReady] = useState(false)
+  const [noteLookup, setNoteLookup] = useState('')
+  const [fetchingProof, setFetchingProof] = useState(false)
   const [bundleText, setBundleText] = useState('')
   const [busy, setBusy] = useState(false)
   const [step, setStep] = useState<string | null>(null)
@@ -63,6 +72,15 @@ export function BaseBridgePanel({ wallet }: { wallet: StoredWallet }) {
       if (cancelled) return
       setCfg(c)
       await refreshStatus(c)
+      try {
+        const res = await fetchBaseClaims(falconId)
+        if (!cancelled) {
+          setProofApiReady(res.configured)
+          setClaims(res.claims)
+        }
+      } catch {
+        // proof API optional; manual JSON paste remains available
+      }
     })()
     const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000)
     return () => {
@@ -100,6 +118,22 @@ export function BaseBridgePanel({ wallet }: { wallet: StoredWallet }) {
     } finally {
       setBusy(false)
       setStep(null)
+    }
+  }
+
+  async function onFetchProof(targetNoteId?: string, epoch?: number | null) {
+    const nid = (targetNoteId ?? noteLookup).trim()
+    if (!nid || fetchingProof) return
+    setFetchingProof(true)
+    setError(null)
+    try {
+      const b = await fetchBaseProofBundle(nid, epoch ? { epoch } : undefined)
+      setBundleText(JSON.stringify(b, null, 2))
+      setNoteLookup(nid)
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not fetch proof bundle')
+    } finally {
+      setFetchingProof(false)
     }
   }
 
@@ -216,8 +250,54 @@ export function BaseBridgePanel({ wallet }: { wallet: StoredWallet }) {
       <div className="space-y-2">
         <div className="text-[10px] uppercase tracking-wide text-slate-500 font-medium">Bridge out to Base Sepolia</div>
         <p className="text-[11px] text-slate-500">
-          Paid only after the Falcon checkpoint that includes the withdrawal is finalized. Paste the withdrawal proof bundle.
+          Paid only after the Falcon checkpoint that includes the withdrawal is finalized. Fetch a proof by note ID or paste a proof bundle JSON.
         </p>
+        {proofApiReady && claims.length > 0 && (
+          <div className="space-y-1.5" data-testid="base-pending-claims">
+            {claims.map((c) => (
+              <div
+                key={c.noteId}
+                className="flex items-center justify-between gap-2 rounded-lg border border-slate-700/60 bg-slate-900/50 px-2.5 py-1.5 text-[11px]"
+              >
+                <div className="min-w-0">
+                  <div className="text-slate-200 font-medium truncate">
+                    {c.isUsdc ? fmtUsdc(BigInt(c.amount), cfg.usdc_decimals) + ' USDC' : fmtEth(BigInt(c.amount)) + ' ETH'}
+                    {c.isRefund ? ' (refund)' : ''} · h={c.height}
+                  </div>
+                  <div className="text-slate-500 font-mono truncate">{c.noteId.slice(0, 18)}…</div>
+                </div>
+                <button
+                  type="button"
+                  disabled={!c.ready || fetchingProof || busy}
+                  onClick={() => void onFetchProof(c.noteId, c.checkpointEpoch)}
+                  className="shrink-0 rounded-md bg-slate-800 px-2 py-1 text-[11px] text-brand-400 hover:bg-slate-700 disabled:opacity-40"
+                >
+                  {c.ready ? (fetchingProof ? 'Loading…' : 'Fetch proof') : 'Awaiting cp'}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={noteLookup}
+            onChange={(e) => setNoteLookup(e.target.value)}
+            placeholder="0x… withdrawal note ID (auto-fetch proof)"
+            aria-label="Base withdrawal note ID"
+            spellCheck={false}
+            className="input-field flex-1 font-mono text-xs"
+            disabled={busy || fetchingProof}
+          />
+          <button
+            type="button"
+            onClick={() => void onFetchProof()}
+            disabled={busy || fetchingProof || !noteLookup.trim()}
+            className="shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200 hover:bg-slate-700 disabled:opacity-40"
+          >
+            {fetchingProof ? 'Fetching…' : 'Fetch proof'}
+          </button>
+        </div>
         <textarea
           value={bundleText}
           onChange={(e) => setBundleText(e.target.value)}
