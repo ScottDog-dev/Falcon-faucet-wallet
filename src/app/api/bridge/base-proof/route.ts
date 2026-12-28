@@ -73,7 +73,16 @@ export async function GET(req: Request) {
   }
 
   try {
-    const res = await fetch(upstream, { cache: 'no-store', signal: AbortSignal.timeout(10_000) })
+    // The public gateway (port 8790 behind Funnel) requires its shared key on allowlisted GETs.
+    // Server-only env; never exposed to the browser.
+    const key =
+      process.env.FALCON_CHECKPOINT_HTTP_KEY?.trim() ||
+      process.env.FALCON_PL_RPC_KEY?.trim() ||
+      process.env.FALCON_PL_WALLET_API_KEY?.trim() ||
+      ''
+    const headers: Record<string, string> = { Accept: 'application/json' }
+    if (key) headers.Authorization = 'Bearer ' + key
+    const res = await fetch(upstream, { cache: 'no-store', headers, signal: AbortSignal.timeout(10_000) })
     const text = await res.text()
     let data: unknown
     try {
