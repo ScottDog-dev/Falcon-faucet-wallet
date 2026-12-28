@@ -11,11 +11,16 @@ import {
 import { v3DepositsPaused } from '@/lib/pl-dest-lock'
 
 describe('Base Sepolia bridge config', () => {
-  it('targets chain 84532 and stays inactive until contracts are configured', () => {
+  it('targets chain 84532 with the deployed Base Sepolia vault and checkpoint bridge', () => {
     const b = (cfg as { base_sepolia: typeof BASE_SEPOLIA_DEFAULTS }).base_sepolia
     expect(b.chain_id).toBe(84532)
-    expect(baseVaultReady({ ...BASE_SEPOLIA_DEFAULTS, ...b })).toBe(false)
-    expect(baseCheckpointReady({ ...BASE_SEPOLIA_DEFAULTS, ...b })).toBe(false)
+    expect(b.vault).toBe('0xf0C1593465490fe7d510Db99b2f89ABB6B2b836a')
+    expect(b.checkpoint_bridge).toBe('0x53783ff4a270389B7966f38603413e320A21ad3E')
+    expect(b.usdc_token).toBe('0x036CbD53842c5426634e7929541eC2318f3dCF7e')
+    expect(baseVaultReady({ ...BASE_SEPOLIA_DEFAULTS, ...b })).toBe(true)
+    expect(baseCheckpointReady({ ...BASE_SEPOLIA_DEFAULTS, ...b })).toBe(true)
+    expect(baseVaultReady({ ...BASE_SEPOLIA_DEFAULTS })).toBe(false)
+    expect(baseCheckpointReady({ ...BASE_SEPOLIA_DEFAULTS })).toBe(false)
     expect(baseVaultReady({ ...BASE_SEPOLIA_DEFAULTS, vault: '0x' + '12'.repeat(20) })).toBe(true)
   })
 

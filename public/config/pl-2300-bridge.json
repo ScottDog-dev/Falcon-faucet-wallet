@@ -34,9 +34,9 @@
     "chain_name": "Base Sepolia",
     "rpc_url": "https://sepolia.base.org",
     "explorer_url": "https://sepolia.basescan.org",
-    "usdc_token": "",
+    "usdc_token": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
     "usdc_decimals": 6,
-    "vault": "",
-    "checkpoint_bridge": ""
+    "vault": "0xf0C1593465490fe7d510Db99b2f89ABB6B2b836a",
+    "checkpoint_bridge": "0x53783ff4a270389B7966f38603413e320A21ad3E"
   }
 }
