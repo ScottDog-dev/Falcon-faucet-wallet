@@ -80,6 +80,7 @@ export const CHECKPOINT_ABI = [
   'function checkpoint(uint256 i) view returns (uint64 epoch, uint64 height, uint64 mmrSize, bytes32 ledgerHash, bytes32 headerMmrRoot, bytes32 nextCommitteeRoot, uint64 submittedAt, bool finalized, bool frozen)',
   'function challengeWindow() view returns (uint256)',
   'function genesisEpoch() view returns (uint64)',
+  'function indexOfEpoch(uint64 epoch) view returns (uint256)',
 ] as const
 
 const ERC20_ABI = [
@@ -228,7 +229,24 @@ export async function depositBase(opts: {
   return { txHash: tx.hash as string, depositId }
 }
 
+export interface BaseClaimSummary {
+  noteId: string
+  asset: 'ETH' | 'USDC' | string
+  from: string
+  dest: string
+  amount: string
+  isUsdc: boolean
+  height: number
+  isRefund: boolean
+  depositId: string | null
+  ready: boolean
+  checkpointEpoch: number | null
+}
+
 export interface BaseClaimBundle {
+  epoch?: number
+  checkpointHeight?: number
+  isRefund?: boolean
   noteId: string
   dest: string
   amount: string
@@ -273,6 +291,41 @@ export function parseClaimBundle(text: string): BaseClaimBundle {
   return { ...b, isUsdc: b.isUsdc === true }
 }
 
+/** Fetch Base withdrawal/refund notes for a Falcon account from /api/bridge/base-proof. */
+export async function fetchBaseClaims(account: string): Promise<{ configured: boolean; claims: BaseClaimSummary[] }> {
+  const res = await fetch('/api/bridge/base-proof?account=' + encodeURIComponent(account), { cache: 'no-store' })
+  if (res.status === 503) return { configured: false, claims: [] }
+  const j = (await res.json()) as { claims?: BaseClaimSummary[]; error?: string }
+  if (!res.ok) throw new Error(j.error || 'Could not load Base withdrawals')
+  return { configured: true, claims: Array.isArray(j.claims) ? j.claims : [] }
+}
+
+/** Fetch a Base withdrawal proof bundle by 32-byte noteId from /api/bridge/base-proof. */
+export async function fetchBaseProofBundle(
+  noteId: string,
+  opts?: { epoch?: number; cpIndex?: number },
+): Promise<BaseClaimBundle> {
+  const qs = new URLSearchParams({ note_id: noteId.trim() })
+  if (opts?.epoch !== undefined) qs.set('epoch', String(opts.epoch))
+  if (opts?.cpIndex !== undefined) qs.set('cp_index', String(opts.cpIndex))
+  const res = await fetch('/api/bridge/base-proof?' + qs.toString(), { cache: 'no-store' })
+  const j = (await res.json()) as { found?: boolean; error?: string; reason?: string }
+  if (!res.ok || !j.found) {
+    throw new Error(j.error || (j.reason === 'awaiting_checkpoint' ? 'Waiting for the next Falcon checkpoint' : 'Withdrawal proof not ready yet'))
+  }
+  return parseClaimBundle(JSON.stringify(j))
+}
+
+/** Resolve the on-chain CheckpointBridge array index (indexOfEpoch(epoch) - 1) for a Falcon epoch. */
+export async function resolveOnChainCpIndex(cfg: BaseSepoliaBridgeConfig, epoch: number): Promise<bigint> {
+  if (!baseCheckpointReady(cfg)) throw new Error('Base checkpoint bridge is not deployed yet')
+  const p = baseProvider(cfg)
+  const c = new Contract(cfg.checkpoint_bridge, CHECKPOINT_ABI, p)
+  const raw = (await c.indexOfEpoch(BigInt(epoch))) as bigint
+  if (raw === 0n) throw new Error('Checkpoint epoch ' + epoch + ' has not been relayed to Base Sepolia yet')
+  return raw - 1n
+}
+
 export async function claimBaseWithdrawal(opts: {
   cfg: BaseSepoliaBridgeConfig
   evmPrivateKey: string
@@ -286,6 +339,11 @@ export async function claimBaseWithdrawal(opts: {
   const signer = new Wallet(opts.evmPrivateKey, p)
   const vault = new Contract(opts.cfg.vault, VAULT_ABI, signer)
   if (await vault.paid(b.noteId)) throw new Error('This withdrawal has already been paid')
+  let cpIndex = BigInt(b.mmrProof.cpIndex)
+  if (typeof b.epoch === 'number' && b.epoch > 0 && baseCheckpointReady(opts.cfg)) {
+    opts.onStep?.('Resolving Base checkpoint index…')
+    cpIndex = await resolveOnChainCpIndex(opts.cfg, b.epoch)
+  }
   opts.onStep?.('Submitting claim on Base Sepolia…')
   const tx = await vault.claimWithdrawal(
     b.noteId,
@@ -294,7 +352,7 @@ export async function claimBaseWithdrawal(opts: {
     b.isUsdc,
     [b.header.innerHash, b.header.nextCommitteeRoot, b.header.claimRoot, b.header.headerMmrRoot],
     [
-      BigInt(b.mmrProof.cpIndex),
+      cpIndex,
       BigInt(b.mmrProof.index),
       b.mmrProof.siblings,
       b.mmrProof.isRight,

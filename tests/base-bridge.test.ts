@@ -72,4 +72,41 @@ describe('withdrawal proof bundle', () => {
     expect(() => parseClaimBundle(JSON.stringify({ ...good, noteId: '0x12' }))).toThrow(/noteId/)
     expect(() => parseClaimBundle(JSON.stringify({ ...good, amount: '1.5' }))).toThrow(/amount/)
   })
+
+  it('parses the exact Rust base_withdrawal_proof JSON shape (epoch, isRefund, non-empty MMR/claim siblings)', () => {
+    const rustBundle = {
+      found: true,
+      ready: true,
+      epoch: 3,
+      checkpointHeight: 12,
+      mmrSize: 12,
+      isRefund: true,
+      noteId: '0xc2c7c016dd72f2ea7b7a80f11fdc04617b76c803755461a7da8b467414ab4b34',
+      dest: '0x00000000000000000000000000000000000a11ce',
+      amount: '250000000000000000',
+      isUsdc: false,
+      header: {
+        innerHash: '0x1746356d9f5edd28439e81291856981fc282aa94c8fae99eed7507bbdfe12fc9',
+        nextCommitteeRoot: '0x105fea096ac0dcad52bd8e5f784c463d82e19e6c118a70bc8cd87972c5fe7f7e',
+        claimRoot: '0x76c07aafa2d6d266ce36532ab5a626f52788d2b1328fa0cde9f56a2ebbca51f7',
+        headerMmrRoot: '0x1990aee089d38ba2225781a21679f2c763dcade8e38bb0b90fb4c93f4fcf8743',
+      },
+      mmrProof: {
+        cpIndex: 1,
+        index: 7,
+        siblings: [h, h, h],
+        isRight: '0x010101',
+        peakIndex: 0,
+        otherPeaks: [h],
+      },
+      leafCount: 3,
+      claimIndex: 1,
+      claimSiblings: [h, h],
+    }
+    const parsed = parseClaimBundle(JSON.stringify(rustBundle))
+    expect(parsed.epoch).toBe(3)
+    expect(parsed.isRefund).toBe(true)
+    expect(parsed.mmrProof.isRight).toBe('0x010101')
+    expect(parsed.claimSiblings).toHaveLength(2)
+  })
 })
