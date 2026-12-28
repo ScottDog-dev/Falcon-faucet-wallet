@@ -111,6 +111,7 @@ import {
 } from '@/lib/create-evm-wallet'
 import { type UsdcBridgeManifest } from '@/lib/bridge-config'
 import BridgeDepositPanel from '@/components/BridgeDepositPanel'
+import { BaseBridgePanel } from '@/components/BaseBridgePanel'
 import PendingBridgedBalance from '@/components/PendingBridgedBalance'
 import { listDeposits } from '@/lib/tn4-bridge'
 import {
@@ -3882,6 +3883,7 @@ export default function WalletPage() {
               )}
 
               {view === 'dashboard' && walletSection === 'bridge' && bridgeCfg && (
+                <>
                 <BridgeDepositPanel
                   key={`bridge-${bridgeInitialMode}-${bridgeInitialRoute}-${bridgeInitialSpvTxid || 'none'}`}
                   wallet={wallet}
@@ -3893,6 +3895,10 @@ export default function WalletPage() {
                   initialRoute={bridgeInitialRoute}
                   initialSpvTxid={bridgeInitialSpvTxid}
                 />
+                <div className="mt-4">
+                  <BaseBridgePanel wallet={wallet} />
+                </div>
+                </>
               )}
 
               {view === 'dashboard' && walletSection === 'bridge' && !bridgeCfg && (

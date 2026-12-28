@@ -1,0 +1,318 @@
+// Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
+/**
+ * Base Sepolia (chain 84532) token bridge: FalconBaseVault + CheckpointBridge.
+ *
+ * Config lives in public/config/pl-2300-bridge.json under "base_sepolia".
+ * Contract addresses stay empty until the Base Sepolia deploy is approved; until
+ * then the panel shows the Base bridge as not deployed and sends nothing.
+ *
+ * Deposits: vault.depositEth(dest20) / vault.depositUsdc(dest20, amount), dest20 =
+ * sha256(lowercase Falcon account)[:20], same as v3.
+ * Withdrawals: vault.claimWithdrawal(...) with a proof bundle (header opening, MMR
+ * proof, claim-tree path). Falcon does not serve Base proof bundles yet, so the
+ * panel accepts one pasted as JSON.
+ */
+import { Contract, JsonRpcProvider, Wallet, formatEther, formatUnits, parseEther, parseUnits } from 'ethers'
+import { dest20FromAccount } from '@/lib/pl-dest-lock'
+
+export interface BaseSepoliaBridgeConfig {
+  chain_id: number
+  chain_name: string
+  rpc_url: string
+  explorer_url: string
+  usdc_token: string
+  usdc_decimals: number
+  /** FalconBaseVault. Empty until deployed. */
+  vault: string
+  /** CheckpointBridge. Empty until deployed. */
+  checkpoint_bridge: string
+}
+
+export const BASE_SEPOLIA_DEFAULTS: BaseSepoliaBridgeConfig = {
+  chain_id: 84532,
+  chain_name: 'Base Sepolia',
+  rpc_url: 'https://sepolia.base.org',
+  explorer_url: 'https://sepolia.basescan.org',
+  usdc_token: '',
+  usdc_decimals: 6,
+  vault: '',
+  checkpoint_bridge: '',
+}
+
+const ADDR = /^0x[a-fA-F0-9]{40}$/
+
+export function isAddr(a: unknown): a is string {
+  return typeof a === 'string' && ADDR.test(a) && !/^0x0{40}$/i.test(a)
+}
+
+export async function fetchBaseSepoliaConfig(): Promise<BaseSepoliaBridgeConfig> {
+  try {
+    const res = await fetch('/config/pl-2300-bridge.json', { cache: 'no-store' })
+    if (!res.ok) return BASE_SEPOLIA_DEFAULTS
+    const j = (await res.json()) as { base_sepolia?: Partial<BaseSepoliaBridgeConfig> }
+    return { ...BASE_SEPOLIA_DEFAULTS, ...(j.base_sepolia ?? {}) }
+  } catch {
+    return BASE_SEPOLIA_DEFAULTS
+  }
+}
+
+/** Deposits need the vault and the USDC token; status needs the checkpoint bridge. */
+export function baseVaultReady(cfg: BaseSepoliaBridgeConfig | null | undefined): boolean {
+  return !!cfg && cfg.chain_id === 84532 && isAddr(cfg.vault)
+}
+
+export function baseCheckpointReady(cfg: BaseSepoliaBridgeConfig | null | undefined): boolean {
+  return !!cfg && cfg.chain_id === 84532 && isAddr(cfg.checkpoint_bridge)
+}
+
+export const VAULT_ABI = [
+  'function depositEth(bytes20 dest20) payable returns (bytes32)',
+  'function depositUsdc(bytes20 dest20, uint256 amount) returns (bytes32)',
+  'function claimWithdrawal(bytes32 noteId, address dest, uint256 amount, bool isUsdc, (bytes32 innerHash, bytes32 nextCommitteeRoot, bytes32 claimRoot, bytes32 headerMmrRoot) header, (uint256 cpIndex, uint64 index, bytes32[] siblings, bytes isRight, uint8 peakIndex, bytes32[] otherPeaks) mmrProof, uint256 leafCount, uint256 claimIndex, bytes32[] claimSiblings)',
+  'function paid(bytes32 noteId) view returns (bool)',
+  'function ethPool() view returns (uint256)',
+  'function usdcPool() view returns (uint256)',
+  'event Deposit(bytes32 indexed depositId, address indexed sender, bytes20 dest20, address token, uint256 amount, uint64 timestamp)',
+] as const
+
+export const CHECKPOINT_ABI = [
+  'function checkpointCount() view returns (uint256)',
+  'function checkpoint(uint256 i) view returns (uint64 epoch, uint64 height, uint64 mmrSize, bytes32 ledgerHash, bytes32 headerMmrRoot, bytes32 nextCommitteeRoot, uint64 submittedAt, bool finalized, bool frozen)',
+  'function challengeWindow() view returns (uint256)',
+  'function genesisEpoch() view returns (uint64)',
+] as const
+
+const ERC20_ABI = [
+  'function approve(address spender, uint256 amount) returns (bool)',
+  'function allowance(address owner, address spender) view returns (uint256)',
+] as const
+
+function baseProvider(cfg: BaseSepoliaBridgeConfig): JsonRpcProvider {
+  return new JsonRpcProvider(cfg.rpc_url, cfg.chain_id, { staticNetwork: true })
+}
+
+export interface CheckpointStatus {
+  count: number
+  latestEpoch: number
+  latestHeight: number
+  latestFinalizedEpoch: number | null
+  pending: boolean
+  frozen: boolean
+  /** Seconds until the pending checkpoint can be finalized (0 if none pending). */
+  windowRemainingSecs: number
+  challengeWindowSecs: number
+  checkedAt: number
+}
+
+export function summarizeCheckpoints(
+  rows: Array<{ epoch: number; height: number; submittedAt: number; finalized: boolean; frozen: boolean }>,
+  challengeWindowSecs: number,
+  nowSecs: number,
+): CheckpointStatus {
+  const latest = rows[rows.length - 1]
+  let latestFinalizedEpoch: number | null = null
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (rows[i].finalized && !rows[i].frozen) {
+      latestFinalizedEpoch = rows[i].epoch
+      break
+    }
+  }
+  const pending = !!latest && !latest.finalized && !latest.frozen
+  const windowRemainingSecs = pending
+    ? Math.max(0, latest.submittedAt + challengeWindowSecs - nowSecs)
+    : 0
+  return {
+    count: rows.length,
+    latestEpoch: latest ? latest.epoch : 0,
+    latestHeight: latest ? latest.height : 0,
+    latestFinalizedEpoch,
+    pending,
+    frozen: !!latest && latest.frozen,
+    windowRemainingSecs,
+    challengeWindowSecs,
+    checkedAt: nowSecs,
+  }
+}
+
+export async function fetchCheckpointStatus(cfg: BaseSepoliaBridgeConfig): Promise<CheckpointStatus> {
+  if (!baseCheckpointReady(cfg)) throw new Error('Base checkpoint bridge is not deployed yet')
+  const p = baseProvider(cfg)
+  const c = new Contract(cfg.checkpoint_bridge, CHECKPOINT_ABI, p)
+  const [countRaw, windowRaw, block] = await Promise.all([
+    c.checkpointCount() as Promise<bigint>,
+    c.challengeWindow() as Promise<bigint>,
+    p.getBlock('latest'),
+  ])
+  const count = Number(countRaw)
+  // Only the tail matters for status: latest, and the most recent finalized one.
+  const from = Math.max(0, count - 8)
+  const rows = []
+  for (let i = from; i < count; i++) {
+    const r = await c.checkpoint(i)
+    rows.push({
+      epoch: Number(r.epoch),
+      height: Number(r.height),
+      submittedAt: Number(r.submittedAt),
+      finalized: Boolean(r.finalized),
+      frozen: Boolean(r.frozen),
+    })
+  }
+  return summarizeCheckpoints(rows, Number(windowRaw), block?.timestamp ?? Math.floor(Date.now() / 1000))
+}
+
+export function formatCountdown(secs: number): string {
+  const s = Math.max(0, Math.floor(secs))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return h > 0 ? h + 'h ' + m + 'm' : m + 'm ' + (s % 60) + 's'
+}
+
+async function assertBaseChain(p: JsonRpcProvider): Promise<void> {
+  const n = await p.getNetwork()
+  if (Number(n.chainId) !== 84532) throw new Error('RPC is not Base Sepolia (chain 84532)')
+}
+
+export async function depositBase(opts: {
+  cfg: BaseSepoliaBridgeConfig
+  evmPrivateKey: string
+  asset: 'ETH' | 'USDC'
+  amount: string
+  falconAccount: string
+  onStep?: (s: string) => void
+}): Promise<{ txHash: string; depositId: string | null }> {
+  if (!baseVaultReady(opts.cfg)) throw new Error('The Base Sepolia bridge is not deployed yet')
+  if (!opts.falconAccount.trim()) throw new Error('Falcon account required')
+  const dest20 = dest20FromAccount(opts.falconAccount)
+  const p = baseProvider(opts.cfg)
+  await assertBaseChain(p)
+  const signer = new Wallet(opts.evmPrivateKey, p)
+  const vault = new Contract(opts.cfg.vault, VAULT_ABI, signer)
+  let tx
+  if (opts.asset === 'ETH') {
+    const value = parseEther(opts.amount)
+    if (value <= 0n) throw new Error('Amount must be greater than zero')
+    opts.onStep?.('Sending ETH deposit on Base Sepolia…')
+    tx = await vault.depositEth(dest20, { value })
+  } else {
+    if (!isAddr(opts.cfg.usdc_token)) throw new Error('Base Sepolia USDC token is not configured')
+    const amount = parseUnits(opts.amount, opts.cfg.usdc_decimals ?? 6)
+    if (amount <= 0n) throw new Error('Amount must be greater than zero')
+    const usdc = new Contract(opts.cfg.usdc_token, ERC20_ABI, signer)
+    const allowance: bigint = await usdc.allowance(signer.address, opts.cfg.vault)
+    if (allowance < amount) {
+      opts.onStep?.('Approving USDC on Base Sepolia…')
+      const atx = await usdc.approve(opts.cfg.vault, amount)
+      const arc = await atx.wait(1)
+      if (!arc || arc.status !== 1) throw new Error('USDC approval failed')
+    }
+    opts.onStep?.('Sending USDC deposit on Base Sepolia…')
+    tx = await vault.depositUsdc(dest20, amount)
+  }
+  opts.onStep?.('Waiting for Base Sepolia confirmation…')
+  const rc = await tx.wait(1)
+  if (!rc || rc.status !== 1) throw new Error('Deposit failed (' + tx.hash + ')')
+  let depositId: string | null = null
+  const vaultAddr = opts.cfg.vault.toLowerCase()
+  for (const log of rc.logs) {
+    if (log.address.toLowerCase() !== vaultAddr) continue
+    try {
+      const parsed = vault.interface.parseLog({ topics: [...log.topics], data: log.data })
+      if (parsed?.name === 'Deposit') {
+        depositId = String(parsed.args.depositId)
+        break
+      }
+    } catch {
+      // not a vault event
+    }
+  }
+  return { txHash: tx.hash as string, depositId }
+}
+
+export interface BaseClaimBundle {
+  noteId: string
+  dest: string
+  amount: string
+  isUsdc: boolean
+  header: { innerHash: string; nextCommitteeRoot: string; claimRoot: string; headerMmrRoot: string }
+  mmrProof: {
+    cpIndex: number | string
+    index: number | string
+    siblings: string[]
+    isRight: string
+    peakIndex: number
+    otherPeaks: string[]
+  }
+  leafCount: number | string
+  claimIndex: number | string
+  claimSiblings: string[]
+}
+
+const B32 = /^0x[0-9a-fA-F]{64}$/
+
+export function parseClaimBundle(text: string): BaseClaimBundle {
+  let j: unknown
+  try {
+    j = JSON.parse(text)
+  } catch {
+    throw new Error('Proof bundle is not valid JSON')
+  }
+  const b = j as BaseClaimBundle
+  if (!b || typeof b !== 'object') throw new Error('Proof bundle missing')
+  if (!B32.test(b.noteId ?? '')) throw new Error('Proof bundle: noteId must be 32-byte hex')
+  if (!/^0x[0-9a-fA-F]{40}$/.test(b.dest ?? '')) throw new Error('Proof bundle: dest must be an address')
+  if (!/^\d+$/.test(String(b.amount ?? ''))) throw new Error('Proof bundle: amount must be an integer in base units')
+  const h = b.header
+  if (!h || ![h.innerHash, h.nextCommitteeRoot, h.claimRoot, h.headerMmrRoot].every((x) => B32.test(x ?? ''))) {
+    throw new Error('Proof bundle: header opening must have four 32-byte hex fields')
+  }
+  const m = b.mmrProof
+  if (!m || !Array.isArray(m.siblings) || !Array.isArray(m.otherPeaks) || !/^0x[0-9a-fA-F]*$/.test(m.isRight ?? '')) {
+    throw new Error('Proof bundle: mmrProof is incomplete')
+  }
+  if (!Array.isArray(b.claimSiblings)) throw new Error('Proof bundle: claimSiblings missing')
+  return { ...b, isUsdc: b.isUsdc === true }
+}
+
+export async function claimBaseWithdrawal(opts: {
+  cfg: BaseSepoliaBridgeConfig
+  evmPrivateKey: string
+  bundle: BaseClaimBundle
+  onStep?: (s: string) => void
+}): Promise<{ txHash: string }> {
+  if (!baseVaultReady(opts.cfg)) throw new Error('The Base Sepolia bridge is not deployed yet')
+  const b = opts.bundle
+  const p = baseProvider(opts.cfg)
+  await assertBaseChain(p)
+  const signer = new Wallet(opts.evmPrivateKey, p)
+  const vault = new Contract(opts.cfg.vault, VAULT_ABI, signer)
+  if (await vault.paid(b.noteId)) throw new Error('This withdrawal has already been paid')
+  opts.onStep?.('Submitting claim on Base Sepolia…')
+  const tx = await vault.claimWithdrawal(
+    b.noteId,
+    b.dest,
+    BigInt(b.amount),
+    b.isUsdc,
+    [b.header.innerHash, b.header.nextCommitteeRoot, b.header.claimRoot, b.header.headerMmrRoot],
+    [
+      BigInt(b.mmrProof.cpIndex),
+      BigInt(b.mmrProof.index),
+      b.mmrProof.siblings,
+      b.mmrProof.isRight,
+      b.mmrProof.peakIndex,
+      b.mmrProof.otherPeaks,
+    ],
+    BigInt(b.leafCount),
+    BigInt(b.claimIndex),
+    b.claimSiblings,
+  )
+  const rc = await tx.wait(1)
+  if (!rc || rc.status !== 1) throw new Error('Claim failed (' + tx.hash + ')')
+  return { txHash: tx.hash as string }
+}
+
+export function fmtEth(wei: bigint): string {
+  return formatEther(wei)
+}
+export function fmtUsdc(units: bigint, decimals = 6): string {
+  return formatUnits(units, decimals)
+}
