@@ -28,5 +28,15 @@
     "pegin_v3": true
   },
   "dest20": "sha256(lowercase PL account)[:20]",
-  "sot": "Falcon-PL docs/BRIDGES_2300_STATUS.md (product 2.9.60; Release B 2.9.61 activates at height 414000)"
+  "sot": "Falcon-PL docs/BRIDGES_2300_STATUS.md (product 2.9.60; Release B 2.9.61 activates at height 414000)",
+  "base_sepolia": {
+    "chain_id": 84532,
+    "chain_name": "Base Sepolia",
+    "rpc_url": "https://sepolia.base.org",
+    "explorer_url": "https://sepolia.basescan.org",
+    "usdc_token": "",
+    "usdc_decimals": 6,
+    "vault": "",
+    "checkpoint_bridge": ""
+  }
 }
