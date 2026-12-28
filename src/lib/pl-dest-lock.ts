@@ -35,6 +35,15 @@ export interface Pl2300BridgeConfig {
   network_id: number
   /** Optional user-facing notice shown under ETH/USDC Bridge in (e.g. minting delayed). Unset = none. */
   pegin_notice?: string
+  /**
+   * true = new v3 Sepolia peg-in deposits (ETH and USDC Bridge in) are paused.
+   * Claims (Bridge out) and V3 refunds are not affected. Anything other than an
+   * explicit false counts as paused, so a missing field or a failed config
+   * fetch cannot reopen deposits.
+   */
+  v3_deposits_paused?: boolean
+  /** Notice shown while v3 deposits are paused. */
+  v3_deposits_paused_notice?: string
   sepolia: {
     chain_id: number
     chain_name: string
@@ -93,7 +102,24 @@ let cached: Pl2300BridgeConfig | null = null
 
 /** Live FalconQcBridge config (mirrors public/config/pl-2300-bridge.json) — Bridge tab ready
  * before /config loads, and the peg-in target if that fetch fails: V3, never the frozen V1. */
+export const V3_DEPOSITS_PAUSED_NOTICE =
+  'v3 Sepolia bridge deposits are paused ahead of the new Base bridge launch; existing claims and refunds remain open'
+
+/**
+ * New v3 Sepolia deposits are paused unless the config explicitly says
+ * v3_deposits_paused: false. Claims and refunds do not call this.
+ */
+export function v3DepositsPaused(cfg: Pl2300BridgeConfig | null | undefined): boolean {
+  return cfg?.v3_deposits_paused !== false
+}
+
+export function v3DepositsPausedNotice(cfg: Pl2300BridgeConfig | null | undefined): string {
+  const n = cfg?.v3_deposits_paused_notice?.trim()
+  return n || V3_DEPOSITS_PAUSED_NOTICE
+}
+
 export const PL2300_BRIDGE_FALLBACK: Pl2300BridgeConfig = {
+  v3_deposits_paused: true,
   version: 1,
   status: 'live',
   network_id: 2300,
@@ -311,6 +337,8 @@ export async function depositEthDestLock(opts: {
 }): Promise<{ depositHash: string; dest20: string; v3DepositId?: string }> {
   const dest20 = dest20FromAccount(opts.plAccount)
   if (!opts.plAccount.trim()) throw new Error('PL account required for dest-lock')
+  // v3 Sepolia deposits paused: refuse before any wallet signature or transaction.
+  if (v3DepositsPaused(opts.cfg)) throw new Error(v3DepositsPausedNotice(opts.cfg))
   opts.onStep?.('Connecting to Sepolia…')
   // An RPC-fallback retry after the send must wait on the same hash, never deposit twice.
   let sent: string | null = null
@@ -344,6 +372,8 @@ export async function depositUsdcDestLock(opts: {
 }): Promise<{ depositHash: string; approveHash?: string; dest20: string; v3DepositId?: string }> {
   const dest20 = dest20FromAccount(opts.plAccount)
   if (!opts.plAccount.trim()) throw new Error('PL account required for dest-lock')
+  // v3 Sepolia deposits paused: refuse before any wallet signature or transaction.
+  if (v3DepositsPaused(opts.cfg)) throw new Error(v3DepositsPausedNotice(opts.cfg))
   opts.onStep?.('Connecting to Sepolia…')
   // An RPC-fallback retry after a send must wait on the same hash, never approve or deposit twice.
   let approveSent: string | undefined

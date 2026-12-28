@@ -26,6 +26,8 @@ import {
 } from '@/lib/evm-bridge-client'
 import {
   depositEthDestLock,
+  v3DepositsPaused,
+  v3DepositsPausedNotice,
   depositUsdcDestLock,
   destLockContractReady,
   destLockHeadersReady,
@@ -2049,9 +2051,17 @@ const handleSpvCompleteClaim = async () => {
     setStep(null)
   }
 
+  // v3 Sepolia ETH/USDC Bridge in only. fBTC (Testnet4), BNB and XRP routes are not affected.
+  const v3DepositRoute = isPl2300 && !isFbtcRoute && !isFbnbRoute && !isFxrpRoute
+  const v3DepositsArePaused = v3DepositRoute && v3DepositsPaused(destLockCfg ?? PL2300_BRIDGE_FALLBACK)
+
   const handleDeposit = async () => {
     if (isFbtcRoute) {
       await handleTn4BridgeIn()
+      return
+    }
+    if (v3DepositsArePaused) {
+      setError(v3DepositsPausedNotice(destLockCfg ?? PL2300_BRIDGE_FALLBACK))
       return
     }
     if (!activeLockReady) return
@@ -3901,11 +3911,20 @@ const handleSpvCompleteClaim = async () => {
                   </div>
                 </div>
 
+                {v3DepositsArePaused && (
+                  <p
+                    className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-200"
+                    data-testid="v3-deposits-paused"
+                  >
+                    {v3DepositsPausedNotice(destLockCfg ?? PL2300_BRIDGE_FALLBACK)}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={handleDeposit}
                   disabled={
                     busy ||
+                    v3DepositsArePaused ||
                     openSpvBlocksIn ||
                     !activeLockReady ||
                     !canBridgeIn ||
