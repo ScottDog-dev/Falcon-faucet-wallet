@@ -14,8 +14,8 @@ describe('Base Sepolia bridge config', () => {
   it('targets chain 84532 with the deployed Base Sepolia vault and checkpoint bridge', () => {
     const b = (cfg as { base_sepolia: typeof BASE_SEPOLIA_DEFAULTS }).base_sepolia
     expect(b.chain_id).toBe(84532)
-    expect(b.vault).toBe('0xF0C9D12EAc11de839eb446C8e4833Df87915A694')
-    expect(b.checkpoint_bridge).toBe('0x1E77109413D311142Dc23900E57Bd32CD3CB79B7')
+    expect(b.vault).toBe('0xc58E92A263eA6F783e20A397a9Af6A34ec3D9687')
+    expect(b.checkpoint_bridge).toBe('0x37aC3B1e4563Df70FdeCAbB9BA4fD174378BAe03')
     expect(b.usdc_token).toBe('0x036CbD53842c5426634e7929541eC2318f3dCF7e')
     expect(baseVaultReady({ ...BASE_SEPOLIA_DEFAULTS, ...b })).toBe(true)
     expect(baseCheckpointReady({ ...BASE_SEPOLIA_DEFAULTS, ...b })).toBe(true)
