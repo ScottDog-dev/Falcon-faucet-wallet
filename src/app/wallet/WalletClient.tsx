@@ -113,9 +113,12 @@ import { type UsdcBridgeManifest } from '@/lib/bridge-config'
 import BridgeDepositPanel from '@/components/BridgeDepositPanel'
 import { BaseBridgePanel } from '@/components/BaseBridgePanel'
 import PendingBridgedBalance from '@/components/PendingBridgedBalance'
+import Btc4PendingSignatureBanner from '@/components/Btc4PendingSignatureBanner'
 import { listDeposits } from '@/lib/tn4-bridge'
 import {
   bridgedPendingTotals,
+  tn4AwaitingSignatureDeposits,
+  type Tn4AwaitingSignatureSummary,
   pendingLabelForAsset,
   type BridgedPendingTotals,
 } from '@/lib/pending-bridged-deposits'
@@ -408,6 +411,7 @@ export default function WalletPage() {
   const [xrplClassicBal, setXrplClassicBal] = useState<string | null>(null)
   const [nativeBalLoading, setNativeBalLoading] = useState(false)
   const [nativeRefreshKey, setNativeRefreshKey] = useState(0)
+  const [tn4AwaitingSig, setTn4AwaitingSig] = useState<Tn4AwaitingSignatureSummary>({ count: 0, totalSats: 0, ids: [] })
   const [bridgedPending, setBridgedPending] = useState<BridgedPendingTotals>({
     fbtcSats: 0,
     fusdc: 0,
@@ -651,6 +655,7 @@ export default function WalletPage() {
   const refreshBridgedPending = useCallback(async () => {
     if (!wallet) {
       setBridgedPending({ fbtcSats: 0, fusdc: 0, feth: 0 })
+      setTn4AwaitingSig({ count: 0, totalSats: 0, ids: [] })
       return
     }
     const account = plAccountId(wallet)
@@ -658,6 +663,7 @@ export default function WalletPage() {
     try {
       const rows = await listDeposits(account)
       setBridgedPending(bridgedPendingTotals({ tn4Deposits: rows }))
+      setTn4AwaitingSig(tn4AwaitingSignatureDeposits(rows))
     } catch {
       /* leave the last successful total; Refresh can retry */
     }
@@ -679,7 +685,12 @@ export default function WalletPage() {
 
   useEffect(() => {
     void refreshBridgedPending()
-  }, [refreshBridgedPending])
+    if (!wallet) return
+    const timer = window.setInterval(() => {
+      void refreshBridgedPending()
+    }, 15_000)
+    return () => window.clearInterval(timer)
+  }, [wallet, refreshBridgedPending])
 
   useEffect(() => {
     if (
@@ -2999,7 +3010,17 @@ export default function WalletPage() {
                             ETH · USDC · BTC · XRP · spot rates when available
                           </p>
                         )}
-                        {walletSection === 'falcon' && (
+                        {tn4AwaitingSig.count > 0 && (
+                      <Btc4PendingSignatureBanner
+                        summary={tn4AwaitingSig}
+                        onOpenConfirm={() => {
+                          setBridgeInitialMode('deposit')
+                          setBridgeInitialRoute('fbtc-btc')
+                          setWalletSection('bridge')
+                        }}
+                      />
+                    )}
+                    {walletSection === 'falcon' && (
                           <p className="text-[11px] text-slate-500 mt-1">
                             Bridged assets listed below · Receive shows your FPL account name
                           </p>
