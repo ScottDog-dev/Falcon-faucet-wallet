@@ -121,3 +121,31 @@ export function pendingLabelForAsset(
   if (assetId === 'fusdc') return formatPendingAmount(totals.fusdc, 4)
   return formatPendingAmount(totals.feth, 6)
 }
+
+
+export type Tn4AwaitingSignatureSummary = {
+  count: number
+  totalSats: number
+  ids: string[]
+}
+
+/**
+ * Summarize BTC4 deposits that are currently waiting on the user's depositor
+ * signature (`awaiting_signature`) and have not timed out.
+ */
+export function tn4AwaitingSignatureDeposits(deposits: unknown): Tn4AwaitingSignatureSummary {
+  if (!Array.isArray(deposits)) return { count: 0, totalSats: 0, ids: [] }
+  let count = 0
+  let totalSats = 0
+  const ids: string[] = []
+  for (const row of deposits) {
+    if (!row || typeof row !== 'object') continue
+    const d = row as PendingDepositLike & { id?: unknown }
+    if (stateOf(d) !== 'awaiting_signature') continue
+    if (isStageTimeoutError(d.last_error)) continue
+    count += 1
+    totalSats += parseFundingSats(d.funding_sats)
+    if (typeof d.id === 'string' && d.id.trim()) ids.push(d.id.trim())
+  }
+  return { count, totalSats, ids }
+}
