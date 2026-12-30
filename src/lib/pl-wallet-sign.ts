@@ -423,6 +423,34 @@ export async function signPlWatcherHeartbeat(opts: {
   })
 }
 
+/** Burn fETH or fUSDC for withdrawal to Base Sepolia. Same envelope as falcon-pl-ctl submit-base-withdraw. */
+export async function signBaseWithdraw(opts: {
+  account: string
+  sequence: number
+  asset: 'ETH' | 'USDC'
+  amount: bigint
+  externalTo: string
+  falconSecret: string
+}): Promise<SignedPlTx> {
+  if (opts.amount <= 0n || opts.amount > 18446744073709551615n) throw new Error('Invalid withdrawal amount')
+  const dest = opts.externalTo.trim()
+  if (!/^0x[a-fA-F0-9]{40}$/.test(dest) || /^0x0{40}$/.test(dest)) throw new Error('Invalid Base Sepolia address')
+  const amount = opts.amount.toString()
+  return signPlExact({
+    account: opts.account,
+    destination: '',
+    amountDigits: amount,
+    sequence: opts.sequence,
+    fee: 2,
+    networkId: DEFAULT_NETWORK_ID,
+    bodyJson:
+      '{"kind":"base_withdraw","asset":' + JSON.stringify(opts.asset) +
+      ',"amount":' + amount + ',"external_to":' + JSON.stringify(dest) + '}',
+    body: { kind: 'base_withdraw', asset: opts.asset, amount, external_to: dest },
+    falconSecret: opts.falconSecret,
+  })
+}
+
 export type PlBridgeProof = {
   external_txid: string
   block_hash: string

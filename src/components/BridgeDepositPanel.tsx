@@ -119,6 +119,8 @@ import {
 } from '@/lib/btc-spv-withdraw-pending'
 import { parseEvmAddressFromScan } from '@/lib/parse-evm-address'
 import { V3RefundClaim } from '@/components/V3RefundClaim'
+import { BaseBridgeForm } from '@/components/BaseBridgeForm'
+import { BASE_SEPOLIA_BUNDLED, baseVaultReady } from '@/lib/base-bridge'
 import { PendingWithdrawals } from '@/components/PendingWithdrawals'
 import { plAccountId } from '@/lib/pl-names'
 import { BTC_RAIL_LIVE, pegInPlBtc } from '@/lib/pl-btc-rail'
@@ -438,8 +440,9 @@ export default function BridgeDepositPanel({
   const destLockInReady = isPl2300 && destLockContractReady(destLockCfg ?? PL2300_BRIDGE_FALLBACK)
   const destLockOutReady = isPl2300 && destLockHeadersReady(destLockCfg ?? PL2300_BRIDGE_FALLBACK, destLockTip)
   const destLockLive = destLockInReady
-  const bridgeReady = isPl2300 ? destLockInReady : lockContractReady(bridgeCfg)
-  const fethReady = isPl2300 ? destLockInReady : fethLockReady(bridgeCfg)
+  const baseReady = isPl2300 && baseVaultReady(BASE_SEPOLIA_BUNDLED)
+  const bridgeReady = isPl2300 ? baseReady : lockContractReady(bridgeCfg)
+  const fethReady = isPl2300 ? baseReady : fethLockReady(bridgeCfg)
   /** FBNB/BSC is not a public dest-lock product. */
   const fbnbReady = false
   const btcWatchAddress =
@@ -466,6 +469,7 @@ export default function BridgeDepositPanel({
   }, [bridgeRoute])
 
   const isFethRoute = bridgeRoute === 'feth-sepolia'
+  const isBaseRoute = isPl2300 && (bridgeRoute === 'feth-sepolia' || bridgeRoute === 'fusdc-sepolia')
   const isFbnbRoute = bridgeRoute === 'fbnb-bsc'
   const isFbtcRoute = bridgeRoute === 'fbtc-btc'
   const isFxrpRoute = bridgeRoute === 'fxrp-xrpl'
@@ -1647,6 +1651,10 @@ export default function BridgeDepositPanel({
   }
 
   const handleBridgeOut = async () => {
+    if (isBaseRoute) {
+      setError('Use the Base Sepolia Bridge out form.')
+      return
+    }
     // fBTC → BTC goes through the Testnet4 BitVM2 rail (rail_withdraw), the only live BTC peg-out.
     if (isFbtcRoute) {
       await handleTn4BridgeOut()
@@ -2056,6 +2064,10 @@ const handleSpvCompleteClaim = async () => {
   const v3DepositsArePaused = v3DepositRoute && v3DepositsPaused(destLockCfg ?? PL2300_BRIDGE_FALLBACK)
 
   const handleDeposit = async () => {
+    if (isBaseRoute) {
+      setError('Use the Base Sepolia Bridge in form.')
+      return
+    }
     if (isFbtcRoute) {
       await handleTn4BridgeIn()
       return
@@ -2669,7 +2681,7 @@ const handleSpvCompleteClaim = async () => {
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-white tracking-tight">Bridge</h2>
           <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
-            {isFbtcRoute ? 'Trust-minimised (BitVM2 graph, 3-operator n-of-n) · Testnet4' : 'Testnet'}
+            {isFbtcRoute ? 'Trust-minimised (BitVM2 graph, 3-operator n-of-n) · Testnet4' : isBaseRoute ? 'Base Sepolia · Testnet' : 'Testnet'}
           </span>
         </div>
 
@@ -3241,6 +3253,8 @@ const handleSpvCompleteClaim = async () => {
             <select
               className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-sm text-slate-100"
               value={bridgeRoute}
+              aria-label="Asset"
+              disabled={busy && isBaseRoute}
               onChange={(e) => {
                 const v = e.target.value as BridgeRouteId
                 setBridgeRoute(v)
@@ -3271,7 +3285,7 @@ const handleSpvCompleteClaim = async () => {
               <option
                 value="feth-sepolia"
                 disabled={
-                  (direction === 'withdraw' && !(isPl2300 && destLockOutReady)) ||
+                  (direction === 'withdraw' && !(isPl2300 && baseReady)) ||
                   !hasEvm ||
                   !fethReady
                 }
@@ -3381,7 +3395,7 @@ const handleSpvCompleteClaim = async () => {
           ) : (
             <div className="space-y-3">
               <p className="text-xs text-slate-400">
-                Create a Sepolia wallet secured by your Falcon passkey.
+                Create an EVM wallet secured by your Falcon passkey.
               </p>
               <button
                 type="button"
@@ -3500,6 +3514,55 @@ const handleSpvCompleteClaim = async () => {
           </div>
         ) : (
           <div className="space-y-4">
+            {isBaseRoute ? (
+            <BaseBridgeForm
+              key={bridgeRoute}
+              wallet={wallet}
+              asset={isFethRoute ? 'ETH' : 'USDC'}
+              direction={direction}
+              networkKey={networkKey}
+              falconBalance={isFethRoute ? (fethLive ?? 0) : fusdcAvail}
+              falconLoading={fusdcLoading}
+              falconError={fusdcError}
+              onRefreshFalcon={() => { refreshFusdcBalance(); onFalconRefresh?.() }}
+              onBusyChange={setBusy}
+              legacy={<>
+                {isPl2300 && destLockCfg && wallet.evmEncrypted && (
+                  <PendingWithdrawals
+                    cfg={destLockCfg}
+                    account={falconId}
+                    evmAddress={wallet.evmAddress}
+                    // One EVM-key operation at a time: shares the panel's busy state.
+                    disabled={busy}
+                    onBusyChange={(b) => {
+                      setRefundBusy(b)
+                      setBusy(b)
+                    }}
+                    getEvmKey={async () => {
+                      const { keyBytes } = await authenticatePasskey(wallet.credentialId, wallet.hasPrf)
+                      return decryptSeed(wallet.evmEncrypted!, keyBytes)
+                    }}
+                  />
+                )}
+                {isPl2300 && destLockCfg && wallet.evmEncrypted && (
+                  <V3RefundClaim
+                    cfg={destLockCfg}
+                    evmAddress={wallet.evmAddress}
+                    // One EVM-key operation at a time: shares the panel's busy state.
+                    disabled={busy}
+                    onBusyChange={(b) => {
+                      setRefundBusy(b)
+                      setBusy(b)
+                    }}
+                    getEvmKey={async () => {
+                      const { keyBytes } = await authenticatePasskey(wallet.credentialId, wallet.hasPrf)
+                      return decryptSeed(wallet.evmEncrypted!, keyBytes)
+                    }}
+                  />
+                )}
+              </>}
+            />
+            ) : (<>
             {/* Route summary — only the selected asset */}
             {direction === 'deposit' && (
               <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-2">
@@ -4020,6 +4083,7 @@ const handleSpvCompleteClaim = async () => {
               </>
             )}
 
+            </>)}
           </div>
         )}
       </div>

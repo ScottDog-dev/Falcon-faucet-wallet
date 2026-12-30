@@ -1,7 +1,7 @@
 // Falcon PL Wallet — Service Worker
 // Network-first for GET API + WASM; never intercept POST (Claim / submit).
 
-const CACHE = 'falcon-wallet-v18'
+const CACHE = 'falcon-wallet-v19'
 const API_TIMEOUT_MS = 30_000
 
 const PRECACHE_URLS = [
@@ -58,6 +58,20 @@ self.addEventListener('fetch', event => {
         )
       )
     )
+    return
+  }
+
+  // Public config carries live contract addresses and route switches.
+  // Never return an older copy while online, even if the caller only reads once.
+  if (url.pathname.startsWith('/config/')) {
+    const fresh = fetchWithTimeout(request, API_TIMEOUT_MS).then(response => {
+      if (response.ok) {
+        const clone = response.clone()
+        return caches.open(CACHE).then(cache => cache.put(request, clone)).then(() => response)
+      }
+      return response
+    })
+    event.respondWith(fresh.catch(() => caches.match(request).then(c => c || Response.error())))
     return
   }
 
