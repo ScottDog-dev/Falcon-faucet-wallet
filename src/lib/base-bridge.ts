@@ -3,17 +3,16 @@
  * Base Sepolia (chain 84532) token bridge: FalconBaseVault + CheckpointBridge.
  *
  * Config lives in public/config/pl-2300-bridge.json under "base_sepolia".
- * Contract addresses stay empty until the Base Sepolia deploy is approved; until
- * then the panel shows the Base bridge as not deployed and sends nothing.
+ * The same public config is bundled as a fallback for offline or stale caches.
  *
  * Deposits: vault.depositEth(dest20) / vault.depositUsdc(dest20, amount), dest20 =
  * sha256(lowercase Falcon account)[:20], same as v3.
  * Withdrawals: vault.claimWithdrawal(...) with a proof bundle (header opening, MMR
- * proof, claim-tree path). Falcon does not serve Base proof bundles yet, so the
- * panel accepts one pasted as JSON.
+ * proof, claim-tree path), fetched by note ID or pasted as JSON.
  */
 import { Contract, JsonRpcProvider, Wallet, formatEther, formatUnits, parseEther, parseUnits } from 'ethers'
 import { dest20FromAccount } from '@/lib/pl-dest-lock'
+import bridgeManifest from '../../public/config/pl-2300-bridge.json'
 
 export interface BaseSepoliaBridgeConfig {
   chain_id: number
@@ -48,21 +47,38 @@ export function isAddr(a: unknown): a is string {
 export async function fetchBaseSepoliaConfig(): Promise<BaseSepoliaBridgeConfig> {
   try {
     const res = await fetch('/config/pl-2300-bridge.json', { cache: 'no-store' })
-    if (!res.ok) return BASE_SEPOLIA_DEFAULTS
+    if (!res.ok) return BASE_SEPOLIA_BUNDLED
     const j = (await res.json()) as { base_sepolia?: Partial<BaseSepoliaBridgeConfig> }
-    return { ...BASE_SEPOLIA_DEFAULTS, ...(j.base_sepolia ?? {}) }
+    const c = { ...BASE_SEPOLIA_DEFAULTS, ...(j.base_sepolia ?? {}) }
+    // A pre-launch or superseded config must never disable the live bridge or
+    // send funds to an old vault. Use the deployment shipped with this build.
+    if (
+      !baseVaultReady(c) ||
+      !baseCheckpointReady(c) ||
+      c.vault.toLowerCase() !== BASE_SEPOLIA_BUNDLED.vault.toLowerCase() ||
+      c.checkpoint_bridge.toLowerCase() !== BASE_SEPOLIA_BUNDLED.checkpoint_bridge.toLowerCase()
+    ) {
+      return BASE_SEPOLIA_BUNDLED
+    }
+    return c
   } catch {
-    return BASE_SEPOLIA_DEFAULTS
+    return BASE_SEPOLIA_BUNDLED
   }
 }
 
-/** Deposits need the vault and the USDC token; status needs the checkpoint bridge. */
+/** Public deployment config shipped with this build; never depends on a browser cache. */
+export const BASE_SEPOLIA_BUNDLED: BaseSepoliaBridgeConfig = {
+  ...BASE_SEPOLIA_DEFAULTS,
+  ...bridgeManifest.base_sepolia,
+}
+const SUPERSEDED_VAULTS = new Set(['0xf0c9d12eac11de839eb446c8e4833df87915a694'])
+const SUPERSEDED_CHECKPOINTS = new Set(['0x5a35febf9d3c19f8397d1ebbccb9c3efd85cde53'])
 export function baseVaultReady(cfg: BaseSepoliaBridgeConfig | null | undefined): boolean {
-  return !!cfg && cfg.chain_id === 84532 && isAddr(cfg.vault)
+  return !!cfg && cfg.chain_id === 84532 && isAddr(cfg.vault) && !SUPERSEDED_VAULTS.has(cfg.vault.toLowerCase())
 }
 
 export function baseCheckpointReady(cfg: BaseSepoliaBridgeConfig | null | undefined): boolean {
-  return !!cfg && cfg.chain_id === 84532 && isAddr(cfg.checkpoint_bridge)
+  return !!cfg && cfg.chain_id === 84532 && isAddr(cfg.checkpoint_bridge) && !SUPERSEDED_CHECKPOINTS.has(cfg.checkpoint_bridge.toLowerCase())
 }
 
 export const VAULT_ABI = [
@@ -77,6 +93,7 @@ export const VAULT_ABI = [
 
 export const CHECKPOINT_ABI = [
   'function checkpointCount() view returns (uint256)',
+  'function latestFinalized() view returns ((uint64 epoch, uint64 height, uint64 mmrSize, bytes32 ledgerHash, bytes32 headerMmrRoot, bytes32 nextCommitteeRoot, uint64 submittedAt, bool finalized, bool frozen))',
   'function checkpoint(uint256 i) view returns (uint64 epoch, uint64 height, uint64 mmrSize, bytes32 ledgerHash, bytes32 headerMmrRoot, bytes32 nextCommitteeRoot, uint64 submittedAt, bool finalized, bool frozen)',
   'function challengeWindow() view returns (uint256)',
   'function genesisEpoch() view returns (uint64)',
@@ -158,7 +175,67 @@ export async function fetchCheckpointStatus(cfg: BaseSepoliaBridgeConfig): Promi
       frozen: Boolean(r.frozen),
     })
   }
-  return summarizeCheckpoints(rows, Number(windowRaw), block?.timestamp ?? Math.floor(Date.now() / 1000))
+  const summary = summarizeCheckpoints(rows, Number(windowRaw), block?.timestamp ?? Math.floor(Date.now() / 1000))
+  // With a 6-hour challenge window, more than eight checkpoints can be pending.
+  if (summary.latestFinalizedEpoch === null && from > 0) {
+    try {
+      const f = await c.latestFinalized()
+      if (f.finalized && !f.frozen) summary.latestFinalizedEpoch = Number(f.epoch)
+    } catch {
+      // No finalized checkpoint yet.
+    }
+  }
+  summary.count = count
+  return summary
+}
+
+export async function fetchBaseBalances(
+  cfg: BaseSepoliaBridgeConfig,
+  address: string,
+): Promise<{ eth: bigint; usdc: bigint }> {
+  if (!baseVaultReady(cfg)) throw new Error('The Base Sepolia bridge is not configured')
+  const p = baseProvider(cfg)
+  await assertBaseChain(p)
+  const token = new Contract(cfg.usdc_token, ['function balanceOf(address) view returns (uint256)'], p)
+  const [eth, usdc] = await Promise.all([
+    p.getBalance(address),
+    isAddr(cfg.usdc_token) ? (token.balanceOf(address) as Promise<bigint>) : Promise.resolve(0n),
+  ])
+  return { eth, usdc: BigInt(usdc) }
+}
+
+export interface BaseClaimCheck {
+  paid: boolean
+  finalized: boolean
+  frozen: boolean
+  checkpointIndex: string
+  waitSecs: number
+}
+
+/** Read-only check of the checkpoint a fetched or pasted proof depends on. */
+export async function checkBaseClaim(cfg: BaseSepoliaBridgeConfig, b: BaseClaimBundle): Promise<BaseClaimCheck> {
+  if (!baseVaultReady(cfg) || !baseCheckpointReady(cfg)) throw new Error('The Base Sepolia bridge is not configured')
+  const p = baseProvider(cfg)
+  const index =
+    typeof b.epoch === 'number' && b.epoch > 0
+      ? await resolveOnChainCpIndex(cfg, b.epoch)
+      : BigInt(b.mmrProof.cpIndex)
+  const vault = new Contract(cfg.vault, VAULT_ABI, p)
+  const c = new Contract(cfg.checkpoint_bridge, CHECKPOINT_ABI, p)
+  const [paid, cp, windowRaw, block] = await Promise.all([
+    vault.paid(b.noteId) as Promise<boolean>,
+    c.checkpoint(index),
+    c.challengeWindow() as Promise<bigint>,
+    p.getBlock('latest'),
+  ])
+  const now = block?.timestamp ?? Math.floor(Date.now() / 1000)
+  return {
+    paid: Boolean(paid),
+    finalized: Boolean(cp.finalized),
+    frozen: Boolean(cp.frozen),
+    checkpointIndex: index.toString(),
+    waitSecs: Math.max(0, Number(cp.submittedAt) + Number(windowRaw) - now),
+  }
 }
 
 export function formatCountdown(secs: number): string {

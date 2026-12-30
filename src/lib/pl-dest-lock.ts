@@ -445,7 +445,7 @@ async function postClaimProof(body: Record<string, unknown>): Promise<DestLockCl
   return d
 }
 
-async function submitExact(txJson: string, network: string): Promise<string> {
+export async function submitExact(txJson: string, network: string): Promise<string> {
   const res = await fetch('/api/wallet/submit', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
