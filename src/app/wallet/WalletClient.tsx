@@ -139,9 +139,12 @@ import {
   type SpvPendingDeposit,
 } from '@/lib/btc-spv-pending'
 import WalletAssetPicker from '@/components/WalletAssetPicker'
+import { fetchBaseBalances, fetchBaseSepoliaConfig } from '@/lib/base-bridge'
+import { formatUnits as formatBaseUnits } from 'ethers'
 import {
   FALCON_WALLET_ASSETS,
   NATIVE_CHAIN_WALLETS,
+  isBaseChainRow,
   multiChainAssetById,
   type FalconAssetId,
   type MultiChainAssetId,
@@ -387,6 +390,8 @@ export default function WalletPage() {
   const [multiVisible, setMultiVisible] = useState<Record<MultiChainRowId, boolean>>({
     eth: true,
     usdc: true,
+    'base-eth': true,
+    'base-usdc': true,
     btc: true,
     bnb: false,
     xrp: true,
@@ -405,6 +410,12 @@ export default function WalletPage() {
   const [receiveAssetId, setReceiveAssetId] = useState<MultiChainAssetId>('falcon')
   const [ethNativeBal, setEthNativeBal] = useState<string | null>(null)
   const [usdcNativeBal, setUsdcNativeBal] = useState<string | null>(null)
+  const [baseNativeBal, setBaseNativeBal] = useState<{
+    address: string
+    eth: string | null
+    usdc: string | null
+    loading: boolean
+  } | null>(null)
   const [bnbNativeBal, setBnbNativeBal] = useState<string | null>(null)
   const [btcNativeBal, setBtcNativeBal] = useState<BtcBalance | null>(null)
   const [xrplClassicBal, setXrplClassicBal] = useState<string | null>(null)
@@ -954,6 +965,58 @@ export default function WalletPage() {
     return () => { cancelled = true }
   }, [walletSection, wallet?.evmAddress, wallet?.btcAddress, wallet?.xrplClassicAddress, bridgeCfg, wallet, nativeRefreshKey])
 
+  // Base Sepolia balances load independently, from the same config and helper as Bridge.
+  const baseAddress = wallet?.evmAddress
+  useEffect(() => {
+    if (walletSection !== 'multichain' || !baseAddress || network.networkId !== 2300) return
+    let cancelled = false
+    let timer: number | undefined
+    setBaseNativeBal((prev) =>
+      prev && prev.address === baseAddress
+        ? { ...prev, loading: true }
+        : { address: baseAddress, eth: null, usdc: null, loading: true },
+    )
+    const timeout = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => reject(new Error('Base Sepolia balance timed out')), 20_000)
+    })
+    void Promise.race([
+      timeout,
+      (async () => {
+        const cfg = await fetchBaseSepoliaConfig()
+        const b = await fetchBaseBalances(cfg, baseAddress)
+        return {
+          eth: formatBaseUnits(b.eth, 18),
+          usdc: formatBaseUnits(b.usdc, cfg.usdc_decimals),
+        }
+      })(),
+    ])
+      .then((b) => {
+        if (!cancelled) setBaseNativeBal({ address: baseAddress, ...b, loading: false })
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBaseNativeBal((prev) =>
+            prev && prev.address === baseAddress
+              ? { ...prev, loading: false }
+              : { address: baseAddress, eth: null, usdc: null, loading: false },
+          )
+        }
+      })
+      .finally(() => {
+        if (timer !== undefined) window.clearTimeout(timer)
+      })
+    return () => {
+      cancelled = true
+      if (timer !== undefined) window.clearTimeout(timer)
+    }
+  }, [walletSection, baseAddress, network.networkId, nativeRefreshKey])
+
+  const currentBaseBal =
+    network.networkId === 2300 && baseNativeBal && baseNativeBal.address === wallet?.evmAddress
+      ? baseNativeBal
+      : null
+  const baseEthBal = currentBaseBal?.eth ?? null
+  const baseUsdcBal = currentBaseBal?.usdc ?? null
   // Auto-provision missing multi-chain keys (EVM, BTC, classic XRPL; same
   // passkey vault) for restored / older wallets as soon as the dashboard is
   // up, so every Falcon wallet can link them on-chain. Once per session; the
@@ -2932,6 +2995,8 @@ export default function WalletPage() {
                     btc: btcNativeBal != null ? Number(btcNativeBal.btc) : null,
                     bnb: bnbNativeBal != null ? Number(bnbNativeBal) : null,
                     xrp: xrplClassicBal != null ? Number(xrplClassicBal) : null,
+                    baseEth: baseEthBal != null ? Number(baseEthBal) : null,
+                    baseUsdc: baseUsdcBal != null ? Number(baseUsdcBal) : null,
                   }
                   const usdTotal = multiChainUsdTotal(multiBals, spotPrices)
                   const falconTotal = fb.falcon
@@ -2978,6 +3043,13 @@ export default function WalletPage() {
                       )
                     } else {
                       setBridgeInitialMode('deposit')
+                      if (!route && network.networkId === 2300) {
+                        // Open a Base asset the user actually holds; prefer USDC when both are funded.
+                        if (Number(baseUsdcBal ?? 0) > 0) route = 'fusdc-sepolia'
+                        else if (Number(baseEthBal ?? 0) > 0) route = 'feth-sepolia'
+                        else if (btcNativeBal && btcNativeBal.totalSats > 0) route = 'fbtc-btc'
+                        else if (Number(xrplClassicBal ?? 0) > 0) route = 'fxrp-xrpl'
+                      }
                       setBridgeInitialRoute(route ?? 'fusdc-sepolia')
                     }
                     setWalletSection('bridge')
@@ -3006,7 +3078,7 @@ export default function WalletPage() {
                         </div>
                         {walletSection === 'multichain' && (
                           <p className="text-[11px] text-slate-500 mt-1">
-                            ETH · USDC · BTC · XRP · spot rates when available
+                            {network.networkId === 2300 ? 'ETH · USDC · Base · BTC · XRP · spot rates when available' : 'ETH · USDC · BTC · XRP · spot rates when available'}
                           </p>
                         )}
                         {tn4AwaitingSig.count > 0 && (
@@ -3338,7 +3410,7 @@ export default function WalletPage() {
                         Choose which rows appear. Hidden assets stay in your wallet — only the list is filtered.
                       </p>
                       <div className="flex flex-wrap gap-2">
-                        {(walletSection === 'falcon' ? PUBLIC_FALCON_ROW_IDS.filter((id) => id !== 'falcon') : PUBLIC_MULTI_ROW_IDS).map((id) => {
+                        {(walletSection === 'falcon' ? PUBLIC_FALCON_ROW_IDS.filter((id) => id !== 'falcon') : PUBLIC_MULTI_ROW_IDS.filter((id) => !isBaseChainRow(id) || network.networkId === 2300)).map((id) => {
                           const on =
                             walletSection === 'falcon'
                               ? falconVisible[id as FalconAssetId]
@@ -3409,8 +3481,11 @@ export default function WalletPage() {
                   )}
                   {walletSection === 'multichain' && (
                     <p className="text-[11px] text-slate-500 leading-relaxed">
-                      <strong className="text-slate-400">Native</strong> wallets on each chain. USDC has its own
-                      row (Ethereum). Bridge into Falcon for F-assets — those show under{' '}
+                      <strong className="text-slate-400">Native</strong> wallets on each chain.{' '}
+                                  {network.networkId === 2300
+                                    ? 'Bridge ETH and USDC from Base Sepolia. Your Ethereum Sepolia balances are still shown here, but new deposits from Ethereum Sepolia are paused.'
+                                    : 'USDC has its own row (Ethereum).'}{' '}
+                                  Bridge into Falcon for F-assets — those show under{' '}
                       <strong className="text-slate-400">Falcon Wallet</strong>.
                     </p>
                   )}
@@ -3581,7 +3656,7 @@ export default function WalletPage() {
                         to create one with your passkey (used for ETH, USDC, and BNB).
                       </div>
                     )}
-                    {NATIVE_CHAIN_WALLETS.filter((chain) => chain.id !== 'bnb').filter((chain) => {
+                    {NATIVE_CHAIN_WALLETS.filter((chain) => chain.id !== 'bnb' && (!isBaseChainRow(chain.id) || network.networkId === 2300)).filter((chain) => {
                       if (!multiVisible[chain.id]) return false
                       const q = assetSearch.trim().toLowerCase()
                       if (
@@ -3598,6 +3673,8 @@ export default function WalletPage() {
                           btc: btcNativeBal != null ? Number(btcNativeBal.btc) : null,
                           bnb: bnbNativeBal != null ? Number(bnbNativeBal) : null,
                           xrp: xrplClassicBal != null ? Number(xrplClassicBal) : null,
+                          baseEth: baseEthBal != null ? Number(baseEthBal) : null,
+                          baseUsdc: baseUsdcBal != null ? Number(baseUsdcBal) : null,
                         })
                         if (bal != null && bal <= 0) return false
                       }
@@ -3607,7 +3684,7 @@ export default function WalletPage() {
                       const hasEvmKey = hasBridgeWallet(wallet)
                       const hasBtc = hasBtcWallet(wallet)
                       const hasXrp = hasXrplClassicWallet(wallet)
-                      const usesEvm = chain.id === 'eth' || chain.id === 'usdc' || chain.id === 'bnb'
+                      const usesEvm = chain.id === 'eth' || chain.id === 'usdc' || chain.id === 'bnb' || isBaseChainRow(chain.id)
                       const hasKey =
                         chain.id === 'btc' ? hasBtc : chain.id === 'xrp' ? hasXrp : hasEvmKey
                       const shortEvm = wallet.evmAddress
@@ -3632,7 +3709,15 @@ export default function WalletPage() {
                           : usdcNativeBal != null
                             ? Number(usdcNativeBal).toLocaleString(undefined, { maximumFractionDigits: 2 })
                             : '—'
-                      } else if (chain.id === 'bnb' && hasEvmKey) {
+                      } else if (isBaseChainRow(chain.id) && hasEvmKey) {
+                        const value = chain.id === 'base-eth' ? baseEthBal : baseUsdcBal
+                        balanceLabel =
+                          value != null
+                            ? Number(value).toLocaleString(undefined, { maximumFractionDigits: chain.id === 'base-eth' ? 6 : 2 })
+                            : !currentBaseBal || currentBaseBal.loading
+                              ? '…'
+                              : 'unavailable'
+} else if (chain.id === 'bnb' && hasEvmKey) {
                         balanceLabel = nativeBalLoading
                           ? '…'
                           : bnbNativeBal != null
@@ -3659,6 +3744,7 @@ export default function WalletPage() {
                       return (
                         <div
                           key={chain.id}
+                          data-multichain-row={chain.id}
                           className={`wallet-asset-row wallet-row-enter ${
                             !(isLive && hasKey) ? 'opacity-80' : ''
                           }`}
@@ -3672,14 +3758,14 @@ export default function WalletPage() {
                               <div className="min-w-0">
                               <div className="flex items-center gap-2">
                                 <span className="text-sm font-semibold text-white">{chain.symbol}</span>
-                                <span className="text-[10px] text-slate-500">{chain.chainLabel}</span>
+                                {!isBaseChainRow(chain.id) && <span className="text-[10px] text-slate-500">{chain.chainLabel}</span>}
                               </div>
                               <div className="text-[10px] text-slate-500 mt-0.5 leading-snug font-mono">
                                 {usesEvm && hasEvmKey && (
                                   <span className="text-slate-400">
                                     {shortEvm}{' '}
                                     <span className="font-sans text-slate-600">
-                                      · {chain.id === 'bnb' ? 'BSC testnet' : chain.id === 'usdc' ? 'Sepolia USDC' : 'Sepolia'}
+                                      · {isBaseChainRow(chain.id) ? 'Base Sepolia' : chain.id === 'bnb' ? 'BSC testnet' : chain.id === 'usdc' ? 'Sepolia USDC' : 'Sepolia'}
                                     </span>
                                   </span>
                                 )}
@@ -3729,6 +3815,23 @@ export default function WalletPage() {
                                   Balance unavailable
                                 </div>
                               )}
+                              {isBaseChainRow(chain.id) && hasEvmKey && (
+                                <div className="mt-1 font-sans">
+                                  <a
+                                    href={chain.id === 'base-eth' ? 'https://portal.cdp.coinbase.com/products/faucet' : 'https://faucet.circle.com'}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-[11px] font-medium text-sky-400 hover:text-sky-300 transition-colors"
+                                  >
+                                    {chain.id === 'base-eth' ? 'Get Base Sepolia ETH →' : 'Get Base Sepolia USDC →'}
+                                  </a>
+                                </div>
+                              )}
+                              {(chain.id === 'eth' || chain.id === 'usdc') && hasEvmKey && network.networkId === 2300 && (
+                                <div className="text-[10px] text-slate-500 mt-0.5 font-sans">
+                                  New deposits from Ethereum Sepolia are paused
+                                </div>
+                              )}
                               {chain.id === 'xrp' && hasXrp && xrplClassicBal === '0' && (
                                 <div className="text-[10px] text-slate-600 mt-0.5 font-sans">
                                   Unfunded — use XRPL testnet faucet
@@ -3740,6 +3843,34 @@ export default function WalletPage() {
                               {balanceLabel}
                             </div>
                           </div>
+
+                          {network.networkId === 2300 &&
+                            hasKey &&
+                            (isBaseChainRow(chain.id) || chain.id === 'btc' || chain.id === 'xrp') && (
+                              <div className="mt-2 flex justify-end">
+                                <button
+                                  type="button"
+                                  aria-label={'Bridge in ' + chain.symbol}
+                                  onClick={() => {
+                                    setBridgeInitialSpvTxid('')
+                                    setBridgeInitialMode('deposit')
+                                    setBridgeInitialRoute(
+                                      chain.id === 'base-eth'
+                                        ? 'feth-sepolia'
+                                        : chain.id === 'base-usdc'
+                                          ? 'fusdc-sepolia'
+                                          : chain.id === 'btc'
+                                            ? 'fbtc-btc'
+                                            : 'fxrp-xrpl',
+                                    )
+                                    setWalletSection('bridge')
+                                  }}
+                                  className="text-[11px] font-medium text-emerald-400 hover:text-emerald-300 transition-colors"
+                                >
+                                  Bridge in →
+                                </button>
+                              </div>
+                            )}
 
                         </div>
                       )
@@ -4013,7 +4144,7 @@ export default function WalletPage() {
                 const isNativeEvm =
                   receiveAssetId === 'eth' ||
                   receiveAssetId === 'bnb' ||
-                  receiveAssetId === 'usdc'
+                  receiveAssetId === 'usdc' || isBaseChainRow(receiveAssetId)
                 const isBtc = receiveAssetId === 'btc'
                 const isXrp = receiveAssetId === 'xrp'
                 const recvAddr = isNativeEvm
@@ -4037,7 +4168,7 @@ export default function WalletPage() {
                             ? 'XRP'
                             : 'asset')
                 const addrKind = isNativeEvm
-                  ? 'Ethereum 0x'
+                  ? (isBaseChainRow(receiveAssetId) ? 'Base Sepolia 0x' : 'Ethereum 0x')
                   : isBtc
                     ? 'Bitcoin'
                     : isXrp
@@ -4064,9 +4195,13 @@ export default function WalletPage() {
                   </p>
                   <p className="text-xs text-slate-500 leading-relaxed">
                     {receiveAssetId === 'eth'
-                      ? 'Native Ethereum address (Sepolia testnet). Same 0x for USDC. Fund ETH for gas and for bridging to fETH.'
+                      ? 'Native Ethereum address (Sepolia testnet). Same 0x for USDC. New deposits from Ethereum Sepolia are paused. To bridge ETH, get ETH on Base Sepolia.'
                       : receiveAssetId === 'usdc'
-                        ? 'USDC on Ethereum (Sepolia). Same 0x as your ETH address — only send Sepolia USDC here, then Bridge → fUSDC.'
+                        ? 'USDC on Ethereum (Sepolia). Same 0x as your ETH address. New deposits from Ethereum Sepolia are paused. To bridge USDC, get USDC on Base Sepolia.'
+                      : receiveAssetId === 'base-eth'
+                        ? 'ETH on Base Sepolia. Same 0x address as your ETH. Get free Base Sepolia ETH for gas or to bridge to fETH.'
+                      : receiveAssetId === 'base-usdc'
+                        ? 'USDC on Base Sepolia. Same 0x address as your ETH. Only send Base Sepolia USDC here, then bridge it to fUSDC.'
                       : receiveAssetId === 'bnb'
                         ? 'Same 0x as ETH. On BSC testnet this receives BNB. There is no public Falcon dest-lock for BNB.'
                       : receiveAssetId === 'btc'
@@ -4126,10 +4261,13 @@ export default function WalletPage() {
                         XRPL faucet →
                       </a>
                     )}
-                    {(receiveAssetId === 'usdc' || receiveAssetId === 'eth' || receiveAssetId === 'btc' || receiveAssetId === 'bnb') && (
+                    {(receiveAssetId === 'base-usdc' || receiveAssetId === 'base-eth' || receiveAssetId === 'usdc' || receiveAssetId === 'eth' || receiveAssetId === 'btc' || receiveAssetId === 'bnb') && (
                       <button
                         type="button"
                         onClick={() => {
+                          if (receiveAssetId === 'eth' || receiveAssetId === 'base-eth') setBridgeInitialRoute('feth-sepolia')
+                          else if (receiveAssetId === 'usdc' || receiveAssetId === 'base-usdc') setBridgeInitialRoute('fusdc-sepolia')
+                          else if (receiveAssetId === 'btc') setBridgeInitialRoute('fbtc-btc')
                           setBridgeInitialMode('deposit')
                           setWalletSection('bridge')
                           setView('dashboard')
@@ -4765,7 +4903,7 @@ export default function WalletPage() {
                     balanceLabel: bal.toLocaleString(undefined, { maximumFractionDigits: 6 }),
                   }
                 })
-                const multiOpts = NATIVE_CHAIN_WALLETS.filter((c) => c.id !== 'bnb').map((c) => {
+                const multiOpts = NATIVE_CHAIN_WALLETS.filter((c) => c.id !== 'bnb' && (!isBaseChainRow(c.id) || network.networkId === 2300)).map((c) => {
                   const bal =
                     multiRowBalance(c.id, {
                       eth: ethNativeBal != null ? Number(ethNativeBal) : null,
@@ -4773,15 +4911,19 @@ export default function WalletPage() {
                       btc: btcNativeBal != null ? Number(btcNativeBal.btc) : null,
                       bnb: bnbNativeBal != null ? Number(bnbNativeBal) : null,
                       xrp: xrplClassicBal != null ? Number(xrplClassicBal) : null,
+                      baseEth: baseEthBal != null ? Number(baseEthBal) : null,
+                      baseUsdc: baseUsdcBal != null ? Number(baseUsdcBal) : null,
                     }) ?? 0
                   return {
                     id: c.id,
                     symbol: c.symbol,
                     subtitle:
                       c.id === 'usdc'
-                        ? 'Ethereum 0x — same as ETH · then Bridge → fUSDC'
+                        ? 'Ethereum Sepolia 0x — same as ETH'
                         : c.id === 'eth'
                           ? 'Ethereum 0x address'
+                          : isBaseChainRow(c.id)
+                            ? 'Base Sepolia · same 0x as ETH'
                           : c.id === 'bnb'
                             ? 'Same 0x as ETH · BSC testnet'
                             : c.id === 'btc'
@@ -4834,7 +4976,7 @@ export default function WalletPage() {
                         setView('send')
                       } else {
                         // Multi-chain receive only: never F-assets
-                        if (id === 'usdc' || id === 'eth' || id === 'bnb' || id === 'btc' || id === 'xrp') {
+                        if (id === 'usdc' || id === 'eth' || id === 'base-eth' || id === 'base-usdc' || id === 'bnb' || id === 'btc' || id === 'xrp') {
                           setReceiveAssetId(id as MultiChainAssetId)
                           setWalletSection('multichain')
                           setTransferPicker(null)

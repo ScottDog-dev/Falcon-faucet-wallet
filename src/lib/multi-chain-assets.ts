@@ -10,9 +10,14 @@
 export type FalconAssetId = 'falcon' | 'fusdc' | 'feth' | 'fbtc' | 'fbnb'
 export type NativeChainId = 'eth' | 'btc' | 'bnb' | 'xrp'
 /** Multi-chain tab display rows (USDC separate from ETH; XRP = classic XRPL). */
-export type MultiChainRowId = 'eth' | 'usdc' | 'btc' | 'bnb' | 'xrp'
+export type BaseChainRowId = 'base-eth' | 'base-usdc'
+export type MultiChainRowId = 'eth' | 'usdc' | BaseChainRowId | 'btc' | 'bnb' | 'xrp'
 
-export type MultiChainAssetId = FalconAssetId | NativeChainId | 'usdc'
+export type MultiChainAssetId = FalconAssetId | NativeChainId | 'usdc' | BaseChainRowId
+
+export function isBaseChainRow(id: string): id is BaseChainRowId {
+  return id === 'base-eth' || id === 'base-usdc'
+}
 export type MultiChainAssetStatus = 'live' | 'coming_soon'
 
 export interface FalconAssetDef {
@@ -42,7 +47,7 @@ export const FALCON_WALLET_ASSETS: FalconAssetDef[] = [
   {
     id: 'fusdc',
     symbol: 'fUSDC',
-    subtitle: 'Bridged USDC on Falcon (via Bridge ← ETH wallet)',
+    subtitle: 'Bridged USDC on Falcon (via Base Sepolia)',
     status: 'live',
     canSend: true,
     canReceive: true,
@@ -52,7 +57,7 @@ export const FALCON_WALLET_ASSETS: FalconAssetDef[] = [
   {
     id: 'feth',
     symbol: 'fETH',
-    subtitle: 'Bridged ETH on Falcon (via Bridge ← wrap ETH → lock WETH)',
+    subtitle: 'Bridged ETH on Falcon (via Base Sepolia)',
     status: 'live',
     canSend: true,
     canReceive: true,
@@ -105,7 +110,7 @@ export const NATIVE_CHAIN_WALLETS: NativeChainWalletDef[] = [
     id: 'eth',
     symbol: 'ETH',
     chainLabel: 'Ethereum',
-    subtitle: 'Native ETH · gas & deposit · Bridge → fETH',
+    subtitle: 'ETH on Ethereum Sepolia · new deposits here are paused',
     status: 'live',
     canSend: true,
     canReceive: true,
@@ -115,11 +120,34 @@ export const NATIVE_CHAIN_WALLETS: NativeChainWalletDef[] = [
     id: 'usdc',
     symbol: 'USDC',
     chainLabel: 'Ethereum',
-    subtitle: 'USDC on Ethereum · same 0x as ETH · Bridge → fUSDC',
+    subtitle: 'USDC on Ethereum Sepolia · same 0x as ETH · new deposits here are paused',
     status: 'live',
     sharesEthKey: true,
     isToken: true,
     canSend: true,
+    canReceive: true,
+    canBridge: true,
+  },
+  {
+    id: 'base-eth',
+    symbol: 'ETH · Base',
+    chainLabel: 'Base Sepolia',
+    subtitle: 'ETH on Base Sepolia · same 0x as ETH · Bridge → fETH',
+    status: 'live',
+    sharesEthKey: true,
+    canSend: false,
+    canReceive: true,
+    canBridge: true,
+  },
+  {
+    id: 'base-usdc',
+    symbol: 'USDC · Base',
+    chainLabel: 'Base Sepolia',
+    subtitle: 'USDC on Base Sepolia · same 0x as ETH · Bridge → fUSDC',
+    status: 'live',
+    sharesEthKey: true,
+    isToken: true,
+    canSend: false,
     canReceive: true,
     canBridge: true,
   },
