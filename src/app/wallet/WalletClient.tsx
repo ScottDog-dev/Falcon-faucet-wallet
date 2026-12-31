@@ -497,7 +497,7 @@ export default function WalletPage() {
   >('idle')
 
   // Send form (Falcon IOUs + native multi-chain)
-  const [sendAsset,  setSendAsset]  = useState<'falcon' | 'fusdc' | 'feth' | 'fbnb' | 'fbtc' | 'btc' | 'bnb' | 'eth' | 'usdc' | 'xrp'>('falcon')
+  const [sendAsset,  setSendAsset]  = useState<'falcon' | 'fusdc' | 'feth' | 'feth-base' | 'fusdc-base' | 'fbnb' | 'fbtc' | 'btc' | 'bnb' | 'eth' | 'usdc' | 'xrp'>('falcon')
   const [sendTo,     setSendTo]     = useState('')
   const [sendAmount, setSendAmount] = useState('')
   const [sendResult, setSendResult] = useState<{
@@ -734,83 +734,72 @@ export default function WalletPage() {
   const onChainAddrsKey = JSON.stringify(account?.externalAddrs ?? {})
 
   /**
-   * First unlock: publish every Multi-chain address (btc, eth, bnb, xrp) whose
-   * on-ledger external_addrs link is missing or differs. One passkey prompt,
-   * one SetExternalAddrs tx per chain. Failures are shown, never swallowed.
-   * On-chain links are the only ones native send-by-name and the faucet use.
+   * Explicit user-gesture handler to publish missing Multi-chain addresses on-chain.
+   * Never auto-fires authenticatePasskey() inside a background useEffect (which
+   * caused "a request is already pending" / NotAllowedError when overlapping with
+   * another passkey prompt or running without a user gesture).
    */
-  useEffect(() => {
-    if (view !== 'dashboard' || !wallet || busy) return
-    if (network.networkId !== 2300) return
-    if (!account?.exists) return
+  const linkMissingExternalAddrs = useCallback(async () => {
+    if (!wallet || busy || network.networkId !== 2300 || !account?.exists) return
     const local = localExternalAddrs(wallet)
     const missing = missingOnChainLinks(local, account.externalAddrs)
     const key = JSON.stringify(local)
     if (Object.keys(missing).length === 0) {
       onChainLinkRef.current = { key, state: 'done' }
+      setOnChainLinkNote(null)
       return
     }
-    if (onChainLinkRef.current?.key === key) return
+    if (onChainLinkRef.current?.key === key && onChainLinkRef.current.state === 'running') return
     onChainLinkRef.current = { key, state: 'running' }
     const id = plAccountId(wallet)
     const already = account.externalAddrs
     const chains = Object.keys(missing).map((c) => c.toUpperCase()).join(', ')
-    // Runs to completion even if the effect re-fires (account polls): the
-    // session gate above stops a second prompt, and aborting mid-flight would
-    // leave the gate stuck on 'running'.
-    void (async () => {
-      setOnChainLinkNote({ kind: 'info', text: `Linking ${chains} receive addresses on Falcon PL…` })
-      try {
-        const { keyBytes } = await authenticatePasskey(wallet.credentialId, wallet.hasPrf)
-        const falconSecret = await decryptSeed(wallet.encrypted, keyBytes)
-        const seq = await fetchSequenceInfo(id, networkKey)
-        if (!seq.exists) {
-          onChainLinkRef.current = { key, state: 'deferred' }
-          setOnChainLinkNote(null)
-          return
-        }
-        const out = await publishExternalAddrsOnChain({
-          account: id,
-          falconSecret,
-          sequence: seq.sequence,
-          addrs: missing,
-          networkKey,
-          networkId: network.networkId,
-          already,
-        })
-        onChainLinkRef.current = { key, state: 'done' }
-        if (out.published.length > 0) {
-          setOnChainLinkNote({
-            kind: 'ok',
-            text: `${out.published.map((p) => p.chain.toUpperCase()).join(', ')} linked on Falcon PL — anyone can now send these to ${wallet.accountName || id} by name.`,
-          })
-          await refreshBalance(id)
-        } else {
-          setOnChainLinkNote(null)
-        }
-      } catch (e: unknown) {
-        // Do not loop passkey prompts this session (user cancel / fee / node blip).
+    setOnChainLinkNote({ kind: 'info', text: `Linking ${chains} receive addresses on Falcon PL…` })
+    try {
+      const { keyBytes } = await authenticatePasskey(wallet.credentialId, wallet.hasPrf)
+      const falconSecret = await decryptSeed(wallet.encrypted, keyBytes)
+      const seq = await fetchSequenceInfo(id, networkKey)
+      if (!seq.exists) {
         onChainLinkRef.current = { key, state: 'deferred' }
-        const msg = e instanceof Error ? e.message : 'link failed'
-        setOnChainLinkNote({
-          kind: 'err',
-          text: /cancel|not allowed|abort/i.test(msg)
-            ? `Multi-chain addresses are NOT linked yet (${chains}). People cannot send you native BTC/ETH/USDC by name until you unlock again (send/claim) to link them.`
-            : `Could not link ${chains} on Falcon PL: ${msg}. People cannot send you these by name until this succeeds — unlock again (send/claim) to retry.`,
-        })
+        setOnChainLinkNote(null)
+        return
       }
-    })()
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: keyed on the listed values only; the omitted props/derived values are stable per wallet or would re-fire the poll every render
-  }, [
-    view,
-    wallet,
-    busy,
-    account?.exists,
-    onChainAddrsKey,
-    network.networkId,
-    networkKey,
-    refreshBalance,
-  ])
+      const out = await publishExternalAddrsOnChain({
+        account: id,
+        falconSecret,
+        sequence: seq.sequence,
+        addrs: missing,
+        networkKey,
+        networkId: network.networkId,
+        already,
+      })
+      onChainLinkRef.current = { key, state: 'done' }
+      if (out.published.length > 0) {
+        setOnChainLinkNote({
+          kind: 'ok',
+          text: `${out.published.map((p) => p.chain.toUpperCase()).join(', ')} linked on Falcon PL — anyone can now send these to ${wallet.accountName || id} by name.`,
+        })
+        await refreshBalance(id)
+      } else {
+        setOnChainLinkNote(null)
+      }
+    } catch (e: unknown) {
+      onChainLinkRef.current = { key, state: 'deferred' }
+      const msg = e instanceof Error ? e.message : 'link failed'
+      setOnChainLinkNote({
+        kind: 'err',
+        text: /cancel|not allowed|abort/i.test(msg)
+          ? `Multi-chain addresses are NOT linked yet (${chains}). Tap "Link addresses" or unlock again (send/claim) to link them.`
+          : `Could not link ${chains} on Falcon PL: ${msg}. Tap "Link addresses" or unlock again to retry.`,
+      })
+    }
+  }, [wallet, busy, network.networkId, account?.exists, account?.externalAddrs, networkKey, refreshBalance])
+
+  const missingLinkChains =
+    view === 'dashboard' && wallet && network.networkId === 2300 && account?.exists
+      ? Object.keys(missingOnChainLinks(localExternalAddrs(wallet), account.externalAddrs))
+          .map((c) => c.toUpperCase())
+      : []
 
   // Debounced lookup when sending native BTC/ETH/USDC/BNB/XRP to a Falcon PL account name
   useEffect(() => {
@@ -2210,6 +2199,22 @@ export default function WalletPage() {
       if (amt > fethBal) {
         setError('Insufficient fETH balance'); return
       }
+    } else if (sendAsset === 'feth-base') {
+      const fethBaseBal =
+        account!.assets?.tokens?.find(
+          (t) => t.currency === 'BASE_ETH' || t.symbol === 'fETH.b' || t.symbol === 'FETH_B',
+        )?.balance ?? 0
+      if (amt > fethBaseBal) {
+        setError('Insufficient fETH.b balance'); return
+      }
+    } else if (sendAsset === 'fusdc-base') {
+      const fusdcBaseBal =
+        account!.assets?.tokens?.find(
+          (t) => t.currency === 'BASE_USDC' || t.symbol === 'fUSDC.b' || t.symbol === 'FUSDC_B',
+        )?.balance ?? 0
+      if (amt > fusdcBaseBal) {
+        setError('Insufficient fUSDC.b balance'); return
+      }
     } else if (sendAsset === 'fbnb') {
       if (!fbnbTok?.issuer || fbnbTok.hasTrustLine === false) {
         setError('Add a FBNB trust line on Bridge before sending'); return
@@ -2279,7 +2284,9 @@ export default function WalletPage() {
         (sendAsset === 'falcon' ||
           sendAsset === 'fbtc' ||
           sendAsset === 'feth' ||
-          sendAsset === 'fusdc')
+          sendAsset === 'feth-base' ||
+          sendAsset === 'fusdc' ||
+          sendAsset === 'fusdc-base')
       const data = plRail
           ? await (async (): Promise<SubmitResult> => {
               const seq = await fetchSequence()
@@ -2288,9 +2295,13 @@ export default function WalletPage() {
                   ? { asset: 'BTC4' as const, amount: decimalToBaseUnits(sendAmount, 8) }
                   : sendAsset === 'feth'
                     ? { asset: 'ETH' as const, amount: decimalToBaseUnits(sendAmount, 18) }
-                    : sendAsset === 'fusdc'
-                      ? { asset: 'USDC' as const, amount: decimalToBaseUnits(sendAmount, 6) }
-                      : null
+                    : sendAsset === 'feth-base'
+                      ? { asset: 'BASE_ETH' as const, amount: decimalToBaseUnits(sendAmount, 18) }
+                      : sendAsset === 'fusdc'
+                        ? { asset: 'USDC' as const, amount: decimalToBaseUnits(sendAmount, 6) }
+                        : sendAsset === 'fusdc-base'
+                          ? { asset: 'BASE_USDC' as const, amount: decimalToBaseUnits(sendAmount, 6) }
+                          : null
               const submitTx = async (tx: { rawJson?: string }) => {
                 const res = await fetch('/api/wallet/submit', {
                   method: 'POST',
@@ -3485,7 +3496,7 @@ export default function WalletPage() {
                     <p className="text-[11px] text-slate-500 leading-relaxed">
                       <strong className="text-slate-400">Native</strong> wallets on each chain.{' '}
                                   {network.networkId === 2300
-                                    ? 'Bridge ETH and USDC from Base Sepolia. Your Ethereum Sepolia balances are still shown here, but new deposits from Ethereum Sepolia are paused.'
+                                    ? 'Bridge ETH and USDC from Ethereum Sepolia (daily checkpoints) or Base Sepolia (~75m checkpoints + 6h safety window).'
                                     : 'USDC has its own row (Ethereum).'}{' '}
                                   Bridge into Falcon for F-assets — those show under{' '}
                       <strong className="text-slate-400">Falcon Wallet</strong>.
@@ -4388,39 +4399,57 @@ export default function WalletPage() {
                                   ? 'Send fBTC'
                                   : sendAsset === 'feth'
                                     ? 'Send fETH'
-                                    : sendAsset === 'fusdc'
-                                      ? 'Send fUSDC'
-                                      : 'Send FPL'}
+                                    : sendAsset === 'feth-base'
+                                      ? 'Send fETH.b'
+                                      : sendAsset === 'fusdc'
+                                        ? 'Send fUSDC'
+                                        : sendAsset === 'fusdc-base'
+                                          ? 'Send fUSDC.b'
+                                          : 'Send FPL'}
                     </h3>
                   </div>
 
-                  {(sendAsset === 'falcon' || sendAsset === 'fusdc' || sendAsset === 'feth' || sendAsset === 'fbtc' || sendAsset === 'fbnb') && (
-                  <div className="flex rounded-xl overflow-hidden border border-slate-700 text-sm">
+                  {(sendAsset === 'falcon' || sendAsset === 'fusdc' || sendAsset === 'fusdc-base' || sendAsset === 'feth' || sendAsset === 'feth-base' || sendAsset === 'fbtc' || sendAsset === 'fbnb') && (
+                  <div className="grid grid-cols-3 sm:grid-cols-6 rounded-xl overflow-hidden border border-slate-700 text-xs sm:text-sm">
                     <button
                       type="button"
                       onClick={() => { setSendAsset('falcon'); setSendAmount(''); setError(null) }}
-                      className={`flex-1 py-2 ${sendAsset === 'falcon' ? 'bg-brand-500/10 text-brand-400' : 'text-slate-500'}`}
+                      className={`py-2 ${sendAsset === 'falcon' ? 'bg-brand-500/10 text-brand-400' : 'text-slate-500'}`}
                     >
                       FPL
                     </button>
                     <button
                       type="button"
                       onClick={() => { setSendAsset('fusdc'); setSendAmount(''); setError(null) }}
-                      className={`flex-1 py-2 ${sendAsset === 'fusdc' ? 'bg-amber-500/10 text-amber-400' : 'text-slate-500'}`}
+                      className={`py-2 ${sendAsset === 'fusdc' ? 'bg-amber-500/10 text-amber-400' : 'text-slate-500'}`}
                     >
                       fUSDC
                     </button>
                     <button
                       type="button"
                       onClick={() => { setSendAsset('feth'); setSendAmount(''); setError(null) }}
-                      className={`flex-1 py-2 ${sendAsset === 'feth' ? 'bg-sky-500/10 text-sky-400' : 'text-slate-500'}`}
+                      className={`py-2 ${sendAsset === 'feth' ? 'bg-sky-500/10 text-sky-400' : 'text-slate-500'}`}
                     >
                       fETH
                     </button>
                     <button
                       type="button"
+                      onClick={() => { setSendAsset('fusdc-base'); setSendAmount(''); setError(null) }}
+                      className={`py-2 ${sendAsset === 'fusdc-base' ? 'bg-blue-500/10 text-blue-400' : 'text-slate-500'}`}
+                    >
+                      fUSDC.b
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setSendAsset('feth-base'); setSendAmount(''); setError(null) }}
+                      className={`py-2 ${sendAsset === 'feth-base' ? 'bg-indigo-500/10 text-indigo-400' : 'text-slate-500'}`}
+                    >
+                      fETH.b
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => { setSendAsset('fbtc'); setSendAmount(''); setError(null) }}
-                      className={`flex-1 py-2 ${sendAsset === 'fbtc' ? 'bg-orange-500/10 text-orange-400' : 'text-slate-500'}`}
+                      className={`py-2 ${sendAsset === 'fbtc' ? 'bg-orange-500/10 text-orange-400' : 'text-slate-500'}`}
                     >
                       fBTC
                     </button>
@@ -4555,7 +4584,9 @@ export default function WalletPage() {
                         {network.networkId === 2300 &&
                           (sendAsset === 'falcon' ||
                             sendAsset === 'fusdc' ||
+                            sendAsset === 'fusdc-base' ||
                             sendAsset === 'feth' ||
+                            sendAsset === 'feth-base' ||
                             sendAsset === 'fbtc' ||
                             sendAsset === 'fbnb') &&
                           !plAccountId(wallet).startsWith('r') &&
@@ -4580,7 +4611,9 @@ export default function WalletPage() {
                           {{
                             falcon: 'FPL',
                             fusdc: 'fUSDC',
+                            'fusdc-base': 'fUSDC.b',
                             feth: 'fETH',
+                            'feth-base': 'fETH.b',
                             fbtc: 'fBTC',
                             fbnb: 'FBNB',
                             btc: 'BTC',
@@ -4652,6 +4685,74 @@ export default function WalletPage() {
                                     String(
                                       account.assets!.tokens!.find(
                                         (t) => t.currency === 'ETH' || t.symbol === 'FETH' || t.symbol === 'fETH',
+                                      )!.balance,
+                                    ),
+                                  )
+                                }
+                                className="text-brand-500 hover:text-brand-400 transition-colors"
+                              >
+                                Max
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {account?.exists && sendAsset === 'feth-base' && (
+                          <div className="flex justify-between text-xs text-slate-600">
+                            <span>
+                              Available:{' '}
+                              {(
+                                account.assets?.tokens?.find(
+                                  (t) => t.currency === 'BASE_ETH' || t.symbol === 'fETH.b' || t.symbol === 'FETH_B',
+                                )?.balance ?? 0
+                              ).toLocaleString(undefined, { maximumFractionDigits: 6 })}{' '}
+                              fETH.b
+                            </span>
+                            {(
+                              account.assets?.tokens?.find(
+                                (t) => t.currency === 'BASE_ETH' || t.symbol === 'fETH.b' || t.symbol === 'FETH_B',
+                              )?.balance ?? 0
+                            ) > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSendAmount(
+                                    String(
+                                      account.assets!.tokens!.find(
+                                        (t) => t.currency === 'BASE_ETH' || t.symbol === 'fETH.b' || t.symbol === 'FETH_B',
+                                      )!.balance,
+                                    ),
+                                  )
+                                }
+                                className="text-brand-500 hover:text-brand-400 transition-colors"
+                              >
+                                Max
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {account?.exists && sendAsset === 'fusdc-base' && (
+                          <div className="flex justify-between text-xs text-slate-600">
+                            <span>
+                              Available:{' '}
+                              {(
+                                account.assets?.tokens?.find(
+                                  (t) => t.currency === 'BASE_USDC' || t.symbol === 'fUSDC.b' || t.symbol === 'FUSDC_B',
+                                )?.balance ?? 0
+                              ).toLocaleString(undefined, { maximumFractionDigits: 6 })}{' '}
+                              fUSDC.b
+                            </span>
+                            {(
+                              account.assets?.tokens?.find(
+                                (t) => t.currency === 'BASE_USDC' || t.symbol === 'fUSDC.b' || t.symbol === 'FUSDC_B',
+                              )?.balance ?? 0
+                            ) > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSendAmount(
+                                    String(
+                                      account.assets!.tokens!.find(
+                                        (t) => t.currency === 'BASE_USDC' || t.symbol === 'fUSDC.b' || t.symbol === 'FUSDC_B',
                                       )!.balance,
                                     ),
                                   )
@@ -4978,7 +5079,7 @@ export default function WalletPage() {
                     onClose={() => setTransferPicker(null)}
                     onPick={(id) => {
                       if (transferPicker === 'send') {
-                        if (id === 'fusdc' || id === 'feth' || id === 'fbnb' || id === 'fbtc' || id === 'falcon') {
+                        if (id === 'fusdc' || id === 'fusdc-base' || id === 'feth' || id === 'feth-base' || id === 'fbnb' || id === 'fbtc' || id === 'falcon') {
                           setSendAsset(id)
                         } else if (id === 'btc' || id === 'bnb' || id === 'eth' || id === 'usdc' || id === 'xrp') {
                           setSendAsset(id)
@@ -5309,6 +5410,23 @@ export default function WalletPage() {
               )}
               </div>
             </>
+          )}
+
+          {/* ── Multi-chain on-chain link prompt (explicit user gesture, never auto-fires passkey) ── */}
+          {view === 'dashboard' && missingLinkChains.length > 0 && onChainLinkNote?.kind !== 'ok' && (
+            <div className="rounded-xl px-3.5 py-2.5 text-xs bg-amber-500/10 border border-amber-500/20 text-amber-200 flex items-center justify-between gap-3">
+              <span>
+                Link {missingLinkChains.join(', ')} receive addresses on Falcon so people can send by name.
+              </span>
+              <button
+                type="button"
+                onClick={() => void linkMissingExternalAddrs()}
+                disabled={busy || onChainLinkNote?.kind === 'info'}
+                className="shrink-0 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 px-2.5 py-1 text-[11px] font-medium text-amber-100 disabled:opacity-50"
+              >
+                {onChainLinkNote?.kind === 'info' ? 'Linking…' : 'Link addresses'}
+              </button>
+            </div>
           )}
 
           {/* ── Multi-chain on-chain link status (errors always visible) ── */}

@@ -3386,6 +3386,7 @@ const handleSpvCompleteClaim = async () => {
                   walletHint: 'open Multi-chain BTC first',
                 })}
               </option>
+              {fxrpReady && (
               <option
                 value="fxrp-xrpl"
                 disabled={direction === 'withdraw' || !hasXrpl || !fxrpReady}
@@ -3398,6 +3399,7 @@ const handleSpvCompleteClaim = async () => {
                     : 'FXRP config pending',
                 })}
               </option>
+              )}
             </select>
           </div>
         )}

@@ -295,7 +295,7 @@ export async function signPlLend(opts: {
 export async function signPlAssetPay(opts: {
   account: string
   destination: string
-  asset: 'BTC' | 'BTC4' | 'ETH' | 'USDC'
+  asset: 'BTC' | 'BTC4' | 'ETH' | 'USDC' | 'BASE_ETH' | 'BASE_USDC'
   amount: string
   sequence: number
   fee?: number

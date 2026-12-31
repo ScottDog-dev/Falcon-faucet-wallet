@@ -118,6 +118,15 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  if (cfg.networkId === 2300 && addressQ && !nameQ) {
+    return NextResponse.json({
+      address: addressQ,
+      name: null,
+      status: 'none',
+      network: networkKey,
+    })
+  }
+
   try {
     if (nameQ) {
       const name = normalizeAccountName(nameQ)
