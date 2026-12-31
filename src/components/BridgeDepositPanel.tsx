@@ -1577,11 +1577,13 @@ export default function BridgeDepositPanel({
         sepoliaRecipient: '(returned to issuer — not bridge-out)',
       })
       setWithdrawAmount('')
-      setTimeout(() => {
-        onFalconRefresh?.()
-        refreshFusdcBalance()
-        refreshBalances()
-      }, 4000)
+      for (const delay of [4000, 12000, 30000]) {
+        setTimeout(() => {
+          onFalconRefresh?.()
+          refreshFusdcBalance()
+          refreshBalances()
+        }, delay)
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Return failed')
     } finally {
@@ -1759,10 +1761,13 @@ export default function BridgeDepositPanel({
           ...(out.alreadyTaken ? { alreadyPaid: true } : {}),
         })
         setWithdrawAmount('')
-        setTimeout(() => {
-          void refreshFusdcBalance()
-          onFalconRefresh?.()
-        }, 1500)
+        for (const delay of [1500, 8000, 16000, 30000]) {
+          setTimeout(() => {
+            void refreshFusdcBalance()
+            void refreshBalances()
+            onFalconRefresh?.()
+          }, delay)
+        }
       } catch (e: unknown) {
         setError(e instanceof Error ? e.message : 'Dest-lock bridge out failed')
       } finally {
@@ -2393,10 +2398,13 @@ const handleSpvCompleteClaim = async () => {
       if (wallet.evmAddress) {
         void fetchBnbTestnetBalance(wallet.evmAddress).then(setBnbBal)
       }
-      setTimeout(() => {
-        refreshFusdcBalance()
-        onFalconRefresh?.()
-      }, 8000)
+      for (const delay of [8000, 20000, 45000, 90000, 180000, 300000, 600000, 900000]) {
+        setTimeout(() => {
+          refreshFusdcBalance()
+          void refreshBalances()
+          onFalconRefresh?.()
+        }, delay)
+      }
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Bridge deposit failed'
       setError(
