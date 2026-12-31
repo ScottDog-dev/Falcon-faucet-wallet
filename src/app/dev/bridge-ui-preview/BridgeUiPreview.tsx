@@ -5,12 +5,34 @@ import { operatorCapacityFromFeed } from '@/lib/btc-operator-capacity'
 import { tn4DepositStatusView, type Tn4StatusInput } from '@/lib/tn4-deposit-status'
 import PendingBridgedBalance from '@/components/PendingBridgedBalance'
 import { pendingLabelForAsset, type BridgedPendingTotals } from '@/lib/pending-bridged-deposits'
+import { BTC4_MIN_DEPOSIT_BTC, BTC4_MIN_WITHDRAW_BTC, parseBtc4WithdrawalsForAccount } from '@/lib/btc4-withdrawal-status'
 
 const CONFIRM_TX = 'ab'.repeat(32)
 
 type Fixture = { title: string; d: Tn4StatusInput; fundingSats?: number }
 
 const FIXTURES: Fixture[] = [
+  {
+    title: 'vault_any_amount (awaiting_funding)',
+    d: {
+      state: 'awaiting_funding',
+      deposit_mode: 'vault_any_amount',
+      address: 'tb1p6pgrul9fseey9mqpxqdxffscya4phwr40xz0fwxn2d7mzrsg9fwsl97sse',
+      last_error: null,
+    },
+  },
+  {
+    title: 'vault_any_amount (odd 0.0735 BTC confirmed)',
+    d: {
+      state: 'peg_in_confirmed',
+      deposit_mode: 'vault_any_amount',
+      address: 'tb1p6pgrul9fseey9mqpxqdxffscya4phwr40xz0fwxn2d7mzrsg9fwsl97sse',
+      peg_in_confirm_txid: CONFIRM_TX,
+      confirmations: 4,
+      last_error: null,
+    },
+    fundingSats: 7_350_000,
+  },
   { title: 'awaiting_funding', d: { state: 'awaiting_funding', address: 'tb1qawaitingfundingexample000000000000000', last_error: null } },
   { title: 'funded (preparing)', d: { state: 'funded', address: 'tb1qfunded0000000000000000000000000000000', last_error: null }, fundingSats: 15_000_000 },
   { title: 'funded + waiting_ceremony_slot', d: { state: 'funded', address: 'tb1qqueued0000000000000000000000000000000', last_error: 'waiting_ceremony_slot' }, fundingSats: 12_000_000 },
@@ -67,6 +89,57 @@ export default function BridgeUiPreview() {
         </div>
       </div>
       <div
+        data-testid="any-amount-withdraw"
+        className="rounded-xl border border-slate-800 bg-[#0F172A] p-4 mb-6 w-full max-w-xl space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
+            Withdraw FBTC → BTC (Any amount)
+          </div>
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            Min {BTC4_MIN_WITHDRAW_BTC} BTC · Deposit min {BTC4_MIN_DEPOSIT_BTC} BTC
+          </span>
+        </div>
+        <div className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 flex items-center justify-between gap-2">
+          <span className="font-mono text-sm text-white">0.03120000</span>
+          <span className="text-xs text-slate-400 shrink-0">fBTC</span>
+        </div>
+        <div className="text-[11px] font-mono text-slate-400 break-all">
+          Dest: tb1q7examplewithdrawdest000000000000000000000
+        </div>
+        <div className="space-y-2 pt-1">
+          {parseBtc4WithdrawalsForAccount(
+            [
+              {
+                note_id: 'note-any-01',
+                owner: 'alice',
+                amount: 3_120_000,
+                external_to: 'tb1q7examplewithdrawdest000000000000000000000',
+                status: 'PaidOptimistic',
+              },
+              {
+                note_id: 'note-any-02',
+                owner: 'alice',
+                amount: 1_577_700,
+                external_to: 'tb1q7examplewithdrawdest000000000000000000000',
+                status: 'Pending',
+              },
+            ],
+            'alice'
+          ).map((item) => (
+            <div key={item.id} className="rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-mono text-white">{item.amountBtc} BTC</div>
+                <div className="text-[10px] text-slate-400 break-all">{item.externalTo}</div>
+              </div>
+              <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-brand-500/15 text-brand-300 shrink-0">
+                {item.label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div
         data-testid="bridged-assets"
         className="rounded-xl border border-slate-800 bg-[#0F172A] p-4 mb-6 w-full max-w-xl"
       >
@@ -100,11 +173,23 @@ export default function BridgeUiPreview() {
               <div className="text-[10px] uppercase tracking-wider text-slate-500">{title}</div>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-sm font-semibold text-white">
-                    BTC → FBTC
-                    {sats ? ` · ${(sats / 1e8).toFixed(4)} BTC` : ''}
+                  <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-white">
+                    <span>
+                      BTC → FBTC
+                      {sats ? ` · ${(sats / 1e8).toFixed(8).replace(/\.?0+$/, '')} BTC` : ''}
+                    </span>
+                    {d.deposit_mode === 'vault_any_amount' && (
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        Any-amount vault
+                      </span>
+                    )}
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">{status.label}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">{status.label}</p>
+                  {d.deposit_mode === 'vault_any_amount' && d.address && (
+                    <p className="text-[11px] font-mono text-brand-300/90 break-all mt-1 select-all">
+                      {d.address}
+                    </p>
+                  )}
                 </div>
                 {status.showConfirmButton && (
                   <button
