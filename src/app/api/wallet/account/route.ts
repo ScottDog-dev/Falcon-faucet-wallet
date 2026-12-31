@@ -13,7 +13,7 @@ import {
 } from '@/lib/account-name-server'
 import { plAccount, plStatus } from '@/lib/pl-rpc'
 import { bookCall } from '@/lib/explorer-api/node'
-import { buildPlActivity } from '@/lib/pl-activity'
+import { buildSavedPlActivity, loadSavedActivity } from '@/lib/pl-activity-history'
 import { lookupPlTxs } from '@/lib/pl-tx-log'
 import { loadZeroPoint, offsetAsset, type ZeroPoint } from '@/lib/pl-zero-point'
 
@@ -166,7 +166,12 @@ export async function GET(req: NextRequest) {
       const pools = (Array.isArray(status.defi_pools) ? status.defi_pools : [])
         .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object')
         .map((p) => ({ id: String(p.id ?? ''), asset_a: String(p.asset_a ?? ''), asset_b: String(p.asset_b ?? '') }))
-      const transactions = buildPlActivity({ self, recentTxs: recent, fills, orders, tip, nowMs: Date.now(), pools })
+      const saved = await within(
+        loadSavedActivity(self, recent),
+        3_000,
+        { submitted: [], observed: [] },
+      )
+      const transactions = buildSavedPlActivity({ self, recentTxs: recent, fills, orders, tip, nowMs: Date.now(), pools }, saved).slice(0, 100)
       return NextResponse.json({
         address,
         balance: num(acct.balance),
