@@ -167,6 +167,23 @@ function assetsFromPoolId(poolId: string): [string, string] {
   return [parts[0] || 'FPL', parts[1] || 'FPL']
 }
 
+/**
+ * [asset_a, asset_b] for an add_liquidity tx. amt_a/amt_b follow the pool's
+ * asset_a/asset_b, and on Falcon asset_a is FPL (usdc-fpl is FPL/USDC), so the
+ * pool id text order is not the amount order. Prefer the live pool list; fall
+ * back to "FPL is asset_a" for FPL pools.
+ */
+export function poolAmountAssets(poolId: string, pools?: PoolAssets[]): [string, string] {
+  const id = poolId.trim().toLowerCase()
+  const hit = pools?.find((p) => p.id.trim().toLowerCase() === id)
+  if (hit && hit.asset_a && hit.asset_b) return [hit.asset_a.toUpperCase(), hit.asset_b.toUpperCase()]
+  const [x, y] = assetsFromPoolId(poolId)
+  if (y === 'FPL' && x !== 'FPL') return [y, x]
+  return [x, y]
+}
+
+export type PoolAssets = { id: string; asset_a: string; asset_b: string }
+
 export type BuildActivityInput = {
   self: string
   recentTxs: Obj[]
@@ -176,9 +193,11 @@ export type BuildActivityInput = {
   orders: Obj[]
   tip: number
   nowMs: number
+  /** Live defi_pools (id, asset_a, asset_b) so liquidity amounts use the pool's asset order. */
+  pools?: PoolAssets[]
 }
 
-export function buildPlActivity({ self, recentTxs, fills, orders, tip, nowMs }: BuildActivityInput): PlActivityRow[] {
+export function buildPlActivity({ self, recentTxs, fills, orders, tip, nowMs, pools }: BuildActivityInput): PlActivityRow[] {
   const rows: PlActivityRow[] = []
   const when = (h: number) => toRipple(estimateHeightMs(h, tip, nowMs))
 
@@ -259,7 +278,7 @@ export function buildPlActivity({ self, recentTxs, fills, orders, tip, nowMs }: 
       row.amountLabel = '—'
     } else if (kind === 'add_liquidity' || kind === 'add_liq') {
       const poolId = s(t.pool_id)
-      const [a0, a1] = poolId ? assetsFromPoolId(poolId) : ['FPL', 'FPL']
+      const [a0, a1] = poolId ? poolAmountAssets(poolId, pools) : ['FPL', 'FPL']
       row.direction = 'trade'
       row.label = KIND_LABEL.add_liquidity
       row.party = poolId ? poolId.toUpperCase() : null

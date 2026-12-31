@@ -140,8 +140,8 @@ export async function GET(req: NextRequest) {
       const bookList = (msg: Record<string, unknown>, key: string) =>
         bookCall(msg).then((r) => (r.kind === 'ok' && Array.isArray(r.body[key]) ? (r.body[key] as Array<Record<string, unknown>>) : []))
       // Order-book fills (limit fills + AMM swaps) and open orders are not in recent_txs.
-      const [tip, fills, orders] = await Promise.all([
-        within(plStatus(false).then((st) => num(st.tip_height)), 1_500, 0),
+      const [status, fills, orders] = await Promise.all([
+        within(plStatus(false), 1_500, {} as Record<string, unknown>),
         within(bookList({ type: 'fills_query', pair: null, account: self, limit: 50 }, 'fills'), 2_500, []),
         within(bookList({ type: 'open_orders_query', account: self }, 'orders'), 2_500, []),
       ])
@@ -162,7 +162,11 @@ export async function GET(req: NextRequest) {
         }
         return merged
       })
-      const transactions = buildPlActivity({ self, recentTxs: recent, fills, orders, tip, nowMs: Date.now() })
+      const tip = num(status.tip_height)
+      const pools = (Array.isArray(status.defi_pools) ? status.defi_pools : [])
+        .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object')
+        .map((p) => ({ id: String(p.id ?? ''), asset_a: String(p.asset_a ?? ''), asset_b: String(p.asset_b ?? '') }))
+      const transactions = buildPlActivity({ self, recentTxs: recent, fills, orders, tip, nowMs: Date.now(), pools })
       return NextResponse.json({
         address,
         balance: num(acct.balance),
