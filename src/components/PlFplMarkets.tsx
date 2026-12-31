@@ -513,6 +513,9 @@ function PoolAdd({
   stage,
   msg,
   err,
+  balancesReady,
+  pendingPct,
+  onPendingPct,
 }: {
   pools: Pool[]
   poolId: string
@@ -532,6 +535,11 @@ function PoolAdd({
   stage?: string | null
   msg?: string | null
   err?: string | null
+  /** False until the account balances have loaded at least once. */
+  balancesReady: boolean
+  /** Percent clicked before balances loaded; applied as soon as they do. */
+  pendingPct: number | null
+  onPendingPct: (pct: number | null) => void
 }) {
   const choices = poolChoices(pools)
   const pool = pools.find((p) => p.id === poolId) ?? null
@@ -539,6 +547,13 @@ function PoolAdd({
   const fAsset = pair?.fAsset ?? assetFromPoolId(poolId)
   const fBal = BigInt(fAsset ? balances[fAsset] || '0' : '0')
   const fplBal = BigInt(balances.FPL || '0')
+
+  useEffect(() => {
+    if (pendingPct == null || !balancesReady || !pair || !fAsset) return
+    onPendingPct(null)
+    fillPct(pendingPct)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- apply the stored click once, with the loaded balances
+  }, [pendingPct, balancesReady, pair?.fReserve, pair?.fplReserve, fBal, fplBal])
 
   useEffect(() => {
     if (!pair || !fAsset || !amount.trim()) return
@@ -549,6 +564,12 @@ function PoolAdd({
 
   function fillPct(pct: number) {
     if (!pair || !fAsset) return
+    // Balances start at 0 until the account loads. A percent click before then
+    // used to fill nothing, and Add then failed with "Invalid amount".
+    if (!balancesReady) {
+      onPendingPct(pct)
+      return
+    }
     const quote = evenAdd(fBal, fplBal, BigInt(pair.fReserve), BigInt(pair.fplReserve), BigInt(pct * 100))
     onAmounts(
       quote.f === 0n ? '' : plainAmount(fAsset, quote.f.toString()),
@@ -964,6 +985,8 @@ export default function PlFplMarkets({ mode }: { mode: 'swap' | 'pool' | 'lend' 
     ETH: '0',
     USDC: '0',
   })
+  const [balancesReady, setBalancesReady] = useState(false)
+  const [pendingAddPct, setPendingAddPct] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [stage, setStage] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
@@ -997,6 +1020,7 @@ export default function PlFplMarkets({ mode }: { mode: 'swap' | 'pool' | 'lend' 
           ETH: digitsOf(assets.ETH ?? assets.eth),
           USDC: digitsOf(assets.USDC ?? assets.usdc),
         })
+        setBalancesReady(true)
       })
       .catch(() => {})
   }, [wallet, network.key])
@@ -1140,6 +1164,9 @@ export default function PlFplMarkets({ mode }: { mode: 'swap' | 'pool' | 'lend' 
         if (!pool) throw new Error('Pool not found')
         const pair = poolPair(pool)
         if (!pair) throw new Error('Pool has no FPL side')
+        if (!amount.trim() || !amountB.trim()) {
+          throw new Error('Enter an amount, or tap 25%, 50%, 75% or Max, before adding liquidity.')
+        }
         const fRaw = toRaw(pair.fAsset, amount)
         const fplRaw = toRaw('FPL', amountB)
         await send((sequence) =>
@@ -1292,6 +1319,9 @@ export default function PlFplMarkets({ mode }: { mode: 'swap' | 'pool' | 'lend' 
           stage={stage}
           msg={msg}
           err={err}
+          balancesReady={balancesReady}
+          pendingPct={pendingAddPct}
+          onPendingPct={setPendingAddPct}
         />
       )}
       {mode === 'lend' && (
