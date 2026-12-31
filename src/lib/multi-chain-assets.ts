@@ -97,7 +97,7 @@ export const FALCON_WALLET_ASSETS: FalconAssetDef[] = [
   {
     id: 'fbnb',
     symbol: 'fBNB',
-    subtitle: 'Not a public dest-lock product',
+    subtitle: 'Not a public bridge on Falcon testnet',
     status: 'live',
     canSend: true,
     canReceive: true,

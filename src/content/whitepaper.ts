@@ -30,19 +30,19 @@ export const WHITEPAPER_DOWNLOADS: WhitepaperDownload[] = [
   },
   {
     title: 'Historical (1001) — Testnet E2E Report',
-    description: 'Falcon Ledger 1001 lock-mint stack. Not Falcon testnet dest-lock.',
+    description: 'Falcon Ledger 1001 lock-mint stack. Not the Falcon testnet bridge.',
     href: '/Docs/FALCON-TESTNET-E2E-REPORT.pdf',
     filename: 'FALCON-TESTNET-E2E-REPORT.pdf',
   },
   {
     title: 'Historical (1001) — Security Report — Wallet',
-    description: 'Passkey wallet on the 1001 fork. Not Falcon testnet dest-lock.',
+    description: 'Passkey wallet on the 1001 fork. Not the Falcon testnet bridge.',
     href: '/Docs/FALCON-SECURITY-REPORT-wallet-send-receive-backup-restore.pdf',
     filename: 'FALCON-SECURITY-REPORT-wallet-send-receive-backup-restore.pdf',
   },
   {
     title: 'Historical (1001) — Security Report — Bridge, Pool, AMM & Orders',
-    description: 'Custodial lock-mint bridge on 1001. Not FalconBridge dest-lock.',
+    description: 'Custodial lock-mint bridge on 1001. Not the FalconBridge design.',
     href: '/Docs/FALCON-SECURITY-REPORT-bridge-pool-amm-swap-orders.pdf',
     filename: 'FALCON-SECURITY-REPORT-bridge-pool-amm-swap-orders.pdf',
   },
@@ -60,7 +60,7 @@ export const WHITEPAPER_DOWNLOADS: WhitepaperDownload[] = [
   },
   {
     title: 'Historical (1001) — Multi-Chain Wallet & Bridge Report',
-    description: '1001 lock-mint multi-chain. Not FROST / Groth16 dest-lock.',
+    description: '1001 lock-mint multi-chain. Not the FROST / Groth16 bridge.',
     href: '/Docs/FALCON-MULTICHAIN-WALLET-BRIDGE-REPORT.pdf',
     filename: 'FALCON-MULTICHAIN-WALLET-BRIDGE-REPORT.pdf',
   },
@@ -378,18 +378,18 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
     blocks: [
       {
         type: 'p',
-        text: 'Native FPL sits beside represented assets from hardcoded rails. On **Falcon testnet**, ETH and USDC enter through a **dest-lock** Ethereum contract with no owner and no admin withdraw. BTC enters a BitVM2 instance (NUMS key-path dead). Peg-out is a claimer dest-lock Kickoff, then the user’s Bitcoin key after CSV. Setup n-of-n is used once to presign Challenge/abort, then those secrets are wiped. Live Kickoff is not FROST and not a federated operator withdraw key. After Kickoff, only dest CHECKSIG (CSV) or a published abort can spend the claim. This paper does not claim an external audit.',
+        text: 'Native FPL sits beside represented assets from hardcoded rails. On **Falcon testnet**, ETH and USDC enter through a bridge Ethereum contract with no owner and no admin withdraw. BTC enters a BitVM2 instance (NUMS key-path dead). Peg-out is a claimer bridge Kickoff, then the user’s Bitcoin key after CSV. Setup n-of-n is used once to presign Challenge/abort, then those secrets are wiped. Live Kickoff is not FROST and not a federated operator withdraw key. After Kickoff, only dest CHECKSIG (CSV) or a published abort can spend the claim. This paper does not claim an external audit.',
       },
       {
         type: 'table',
         headers: ['Rail (Falcon testnet)', 'Role'],
         rows: [
           ['Falcon PL', 'Settlement, FPL, lending, AMM, rewards'],
-          ['Bitcoin testnet', 'BitVM2 instance + dest-lock Kickoff (FBTC); no FROST'],
+          ['Bitcoin testnet', 'BitVM2 instance + bridge Kickoff (FBTC); no FROST'],
           ['Bitcoin testnet4', '`BTC4` rail from 692,000: `Btc4PegIn` mint against operator-bound graphs, BitVM2 withdraw claims refunded after 43,200 ledgers still awaiting peg-out. From 775,000 a competing header branch accumulates and replaces a lighter pending fork. From 800,000 `AssetPay` moves BTC4 and BTC4 lend prices are per 1 BTC4 (1e8 sats)'],
-          ['Ethereum Sepolia', 'Tested non-custodial. FalconQcBridgeV3 (lead): peg-out proven against Falcon-512 committee signatures, plus deposits and refunds; FalconDestLock (dest-lock Kickoff + dest take, no live n-of-n) is legacy: after the V3 cutoff, V1/V2/DestLock deposits no longer mint. Light client follows Gloas from 409,134. Exec headers kept for a 50,400-block (~7-day) window. From 414,000 `EthV3Deposit` mints within 3 days of LC time or refunds the sender'],
-          ['BNB', 'Protocol rail exists; not a public dest-lock product'],
-          ['XRP', 'Classic XRPL FXRP corridor — not 1001, not dest-lock'],
+          ['Ethereum Sepolia', 'Tested non-custodial. FalconQcBridgeV3 (lead): peg-out proven against Falcon-512 committee signatures, plus deposits and refunds; FalconDestLock (bridge Kickoff + destination take, no live n-of-n) is legacy: after the V3 cutoff, V1/V2/DestLock deposits no longer mint. Light client follows Gloas from 409,134. Exec headers kept for a 50,400-block (~7-day) window. From 414,000 `EthV3Deposit` mints within 3 days of LC time or refunds the sender'],
+          ['BNB', 'Protocol rail exists; not a public bridge on Falcon testnet'],
+          ['XRP', 'Classic XRPL FXRP corridor — not 1001, and not the bridge'],
         ],
       },
       {
@@ -419,7 +419,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
       },
       {
         type: 'p',
-        text: '**Watchers** are ordinary funded accounts, not validator keys. They feed the rails and police the bridge. Header submitters post signed Bitcoin headers (`RailHeader`) and Ethereum light-client and execution headers. SPV deposits (`RailDeposit`) mint against the rail tip. Each accepted header that advances the rail tip, or wins a reorg, counts as +1 work and marks the current hourly presence slot. A pending-fork header marks presence only, and so does a `WatcherHeartbeat` (zero work). `WatcherCredit` is refused on the public wire. The permissionless BitVM2 challenger watches instance Kickoffs: an honest Kickoff pays the dest-lock output to an open burn and returns change to the instance. For anything else it broadcasts the presigned abort or a Challenge on Bitcoin. From the bridge height a BitVM2 claim is challenged on Bitcoin (Challenge → Assert → Disprove, then `OperatorSlash`), not with a ledger `RailChallenge`.',
+        text: '**Watchers** are ordinary funded accounts, not validator keys. They feed the rails and police the bridge. Header submitters post signed Bitcoin headers (`RailHeader`) and Ethereum light-client and execution headers. SPV deposits (`RailDeposit`) mint against the rail tip. Each accepted header that advances the rail tip, or wins a reorg, counts as +1 work and marks the current hourly presence slot. A pending-fork header marks presence only, and so does a `WatcherHeartbeat` (zero work). `WatcherCredit` is refused on the public wire. The permissionless BitVM2 challenger watches instance Kickoffs: an honest Kickoff pays the bridge output to an open burn and returns change to the instance. For anything else it broadcasts the presigned abort or a Challenge on Bitcoin. From the bridge height a BitVM2 claim is challenged on Bitcoin (Challenge → Assert → Disprove, then `OperatorSlash`), not with a ledger `RailChallenge`.',
       },
       {
         type: 'p',
@@ -506,7 +506,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
           ],
           [
             'Admin drain of bridged ETH/USDC',
-            'FalconBridge has no owner and no open withdraw. take() is dest-locked. Auto-mint is liveness only.',
+            'FalconBridge has no owner and no open withdraw. take() pays the destination. Auto-mint is liveness only.',
           ],
           [
             'Stranger spend of BTC claim',

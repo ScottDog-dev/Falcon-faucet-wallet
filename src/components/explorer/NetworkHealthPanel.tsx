@@ -69,7 +69,7 @@ export default function NetworkHealthPanel() {
         <div>
           <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1">Network health</h2>
           <p className="text-[10px] text-slate-600">
-            Validator status, versions, epoch activity and alerts{data?.networkId != null ? ` · network id ${data.networkId}` : ''}{data?.sampledAt ? ` · alerts checked ${ago(data.sampledAt, now)}` : ''}
+            Validator status, versions, epoch activity and alerts{data?.sampledAt ? ` · alerts checked ${ago(data.sampledAt, now)}` : ''}
           </p>
           {err ? <p className="mt-2 text-sm text-red-400">Network status unavailable: {err}</p> : null}
         </div>

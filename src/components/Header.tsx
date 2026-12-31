@@ -211,7 +211,7 @@ function HeaderInner({
         : current === 'pool'
           ? 'Pool · fUSDC / FPL'
           : current === 'lend'
-            ? 'Lend · F-USDC vault'
+            ? 'Lend · fUSDC'
             : current === 'airdrop' || current === 'first35'
               ? 'Airdrop · Community'
               : current === 'community'
