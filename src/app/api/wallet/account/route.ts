@@ -152,7 +152,15 @@ export async function GET(req: NextRequest) {
         if (!hit) return t
         const currentKind = String(t.kind ?? 'tx')
         const mergedKind = currentKind === 'tx' ? hit.kind : currentKind
-        return { ...hit.meta, ...t, kind: mergedKind }
+        // The node reports amount 0 (and an empty destination) for DeFi txs such as
+        // lend_supply, which wiped the recorded body amount and showed "—".
+        const merged: Record<string, unknown> = { ...hit.meta, ...t, kind: mergedKind }
+        for (const [k, v] of Object.entries(hit.meta)) {
+          const cur = t[k]
+          const empty = cur == null || cur === '' || cur === 0 || cur === '0'
+          if (empty && v !== '' && v !== '0') merged[k] = v
+        }
+        return merged
       })
       const transactions = buildPlActivity({ self, recentTxs: recent, fills, orders, tip, nowMs: Date.now() })
       return NextResponse.json({

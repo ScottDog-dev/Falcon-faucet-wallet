@@ -359,6 +359,25 @@ export function buildPlActivity({ self, recentTxs, fills, orders, tip, nowMs }: 
       row.label = KIND_LABEL[kind]
       row.party = s(t.validator) || null
       row.amountLabel = formattedTopAmt ? `${formattedTopAmt} FPL` : '—'
+    } else if (kind === 'tx' && s(t.account) === 'faucet' && hasPositiveRaw(t.amount)) {
+      // Faucet drips to a name are PayToKey, which the node reports as kind "tx".
+      row.type = 'Payment'
+      row.label = 'Received from faucet'
+      row.direction = 'in'
+      row.party = 'faucet'
+      row.amount = formatAssetAmount(t.amount, 'FPL')
+      row.amountAsset = 'FPL'
+      row.amountLabel = `+${formatAssetAmount(t.amount, 'FPL')} FPL`
+    } else if (kind === 'tx' && s(t.destination) && s(t.destination) !== s(t.account) && hasPositiveRaw(t.amount)) {
+      // Other PayToKey payments (name activation) are collapsed to "tx" too.
+      const incoming = s(t.destination) === self
+      row.type = 'Payment'
+      row.direction = incoming ? 'in' : 'out'
+      row.label = incoming ? 'Received from' : 'Sent to'
+      row.party = incoming ? s(t.account) : s(t.destination)
+      row.amount = formatAssetAmount(t.amount, 'FPL')
+      row.amountAsset = 'FPL'
+      row.amountLabel = `${incoming ? '+' : '−'}${formatAssetAmount(t.amount, 'FPL')} FPL`
     } else if (kind === 'tx') {
       row.label = KIND_LABEL.tx
       row.direction = 'trade'
