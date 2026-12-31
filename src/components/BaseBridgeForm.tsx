@@ -11,6 +11,7 @@ import { signBaseWithdraw, signEthPqWithdraw } from '@/lib/pl-wallet-sign'
 import { fetchSequenceInfo } from '@/lib/wallet-submit'
 import { loadPendingPegOut, submitExact } from '@/lib/pl-dest-lock'
 import type { NetworkKey } from '@/lib/networks'
+import { fetchBridgeFalconBalance, pollBridgeFalconBalance } from '@/lib/bridge-balance-poll'
 import {
   BASE_SEPOLIA_BUNDLED,
   ETH_SEPOLIA_PQ_BUNDLED,
@@ -18,6 +19,7 @@ import {
   baseVaultReady,
   checkBaseClaim,
   claimBaseWithdrawal,
+  estimateBridgeDepositGas,
   depositBase,
   fetchBaseBalances,
   fetchBaseClaims,
@@ -44,6 +46,19 @@ interface PendingBurn {
 function fmt(n: string | number | bigint, decimals = 6): string {
   const v = Number(n)
   return Number.isFinite(v) ? v.toLocaleString(undefined, { maximumFractionDigits: decimals }) : '—'
+}
+function enteredEth(text: string): bigint {
+  try {
+    const v = parseUnits(text.trim() || '0', 18)
+    return v > 0n ? v : 0n
+  } catch {
+    return 0n
+  }
+}
+function formatGasEth(wei: bigint): string {
+  const v = Number(formatUnits(wei, 18))
+  if (v > 0 && v < 0.00000001) return v.toExponential(2)
+  return Number(v.toPrecision(2)).toLocaleString(undefined, { maximumFractionDigits: 10 })
 }
 function norm(n: string): string {
   return n.toLowerCase().startsWith('0x') ? n.toLowerCase() : '0x' + n.toLowerCase()
@@ -99,6 +114,8 @@ export function BaseBridgeForm({
   const [statusError, setStatusError] = useState<string | null>(null)
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   const [balances, setBalances] = useState<{ eth: bigint; usdc: bigint } | null>(null)
+  const [gasRequired, setGasRequired] = useState<bigint | null>(null)
+  const [gasInsufficient, setGasInsufficient] = useState(false)
   const [balanceLoading, setBalanceLoading] = useState(false)
   const [balanceError, setBalanceError] = useState(false)
   const [amount, setAmount] = useState('')
@@ -190,6 +207,94 @@ export function BaseBridgeForm({
   useEffect(() => {
     void refreshBalances()
   }, [refreshBalances])
+
+  const falconCurrency = isEth || legacyBase ? asset : asset === 'ETH' ? 'BASE_ETH' : 'BASE_USDC'
+  const refreshFalconRef = useRef(onRefreshFalcon)
+  refreshFalconRef.current = onRefreshFalcon
+  const refreshSourceRef = useRef(refreshBalances)
+  refreshSourceRef.current = refreshBalances
+  const falconBalanceRef = useRef(falconBalance)
+  falconBalanceRef.current = falconBalance
+  const stopPollingRef = useRef<(() => void) | null>(null)
+  const followUpTimers = useRef<ReturnType<typeof setTimeout>[]>([])
+
+  useEffect(() => () => {
+    stopPollingRef.current?.()
+    followUpTimers.current.forEach((t) => clearTimeout(t))
+    followUpTimers.current = []
+  }, [])
+
+  function refreshAfterSubmit(action: 'deposit' | 'withdraw' | 'claim') {
+    stopPollingRef.current?.()
+    stopPollingRef.current = null
+    followUpTimers.current.forEach((t) => clearTimeout(t))
+    followUpTimers.current = []
+    void refreshSourceRef.current()
+    refreshFalconRef.current()
+    followUpTimers.current.push(setTimeout(() => {
+      void refreshSourceRef.current()
+      refreshFalconRef.current()
+    }, 4000))
+    if (action === 'claim') return
+    const before = falconBalanceRef.current
+    stopPollingRef.current = pollBridgeFalconBalance({
+      direction: action,
+      before,
+      read: async () => {
+        // The initial refresh may already have picked up the new balance.
+        if (falconBalanceRef.current !== before) return falconBalanceRef.current
+        return fetchBridgeFalconBalance(falconId, networkKey, falconCurrency)
+      },
+      onChange: () => {
+        refreshFalconRef.current()
+        void refreshSourceRef.current()
+      },
+    })
+  }
+
+  const [gasNonce, setGasNonce] = useState(0)
+  useEffect(() => {
+    setGasRequired(null)
+    setGasInsufficient(false)
+  }, [cfg.chain_id, asset, wallet.evmAddress])
+
+  useEffect(() => {
+    if (direction !== 'deposit' || !ready || !wallet.evmAddress) return
+    let cancelled = false
+    const address = wallet.evmAddress
+    const timer = setTimeout(() => {
+      estimateBridgeDepositGas({ cfg, address, falconAccount: falconId, asset, amount })
+        .then((estimate) => {
+          if (cancelled) return
+          setGasRequired(estimate.required)
+          setGasInsufficient(false)
+        })
+        .catch((e: unknown) => {
+          if (cancelled) return
+          const code = (e as { code?: string } | null)?.code
+          const detail = e instanceof Error ? e.message : ''
+          if (code === 'INSUFFICIENT_FUNDS' || /insufficient funds/i.test(detail)) {
+            setGasInsufficient(true)
+          }
+          // If the RPC is briefly unavailable, keep the last estimate rather than inventing a threshold.
+        })
+    }, 400)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [direction, ready, wallet.evmAddress, cfg, falconId, asset, amount, gasNonce])
+
+  // Re-estimate when the wallet's balances change or the user refreshes them.
+  useEffect(() => {
+    if (balances) setGasNonce((n) => n + 1)
+  }, [balances])
+
+  useEffect(() => {
+    if (direction !== 'deposit') return
+    const t = setInterval(() => setGasNonce((n) => n + 1), 60000)
+    return () => clearInterval(t)
+  }, [direction])
 
   useEffect(() => {
     setError(null)
@@ -291,8 +396,7 @@ export function BaseBridgeForm({
       })
       setDone({ text: 'Deposit confirmed. ' + falconSymbol + ' will be credited to ' + falconId + '.', tx: r.txHash })
       setAmount('')
-      void refreshBalances()
-      setTimeout(onRefreshFalcon, 3000)
+      refreshAfterSubmit('deposit')
     })
   }
 
@@ -401,9 +505,11 @@ export function BaseBridgeForm({
       setWithdrawAmount('')
       setBundleText('')
       setDone({ text: 'Bridge out submitted. Once Falcon includes it in a finalized checkpoint, you can claim ' + asset + ' on ' + chainLabel + ' here.' })
-      onRefreshFalcon()
+      refreshAfterSubmit('withdraw')
       setStep('Looking for your withdrawal…')
       await finishBurn(p)
+      refreshFalconRef.current()
+      void refreshSourceRef.current()
     })
   }
 
@@ -435,14 +541,20 @@ export function BaseBridgeForm({
       setDone({ text: 'Withdrawal paid on ' + chainLabel + '.', tx: r.txHash })
       setBundleText('')
       setNoteLookup('')
-      void refreshBalances()
+      refreshAfterSubmit('claim')
       void loadClaims()
     })
   }
 
   const remaining = status ? Math.max(0, status.windowRemainingSecs - (now - status.checkedAt)) : 0
-  const ethBalance = balances ? Number(formatUnits(balances.eth, 18)) : 0
-  const gasReserve = 1500000000000000n // 0.0015 ETH, same as the previous ETH form
+  // Keep the previous reserve only until a live gas estimate is available.
+  const gasReserve = gasRequired ?? 1500000000000000n
+  const lowGas =
+    balances !== null &&
+    (gasInsufficient ||
+      balances.eth === 0n ||
+      (gasRequired !== null && balances.eth < gasRequired) ||
+      (gasRequired !== null && asset === 'ETH' && enteredEth(amount) + gasRequired > balances.eth))
 
   return (
     <div className="space-y-4" data-testid="base-bridge-form">
@@ -469,7 +581,12 @@ export function BaseBridgeForm({
               {source === null ? (balanceLoading ? '…' : '—') : fmt(sourceText)} {asset}
             </div>
             <p className="text-xs text-slate-500">Available on Multi-chain · {chainLabel}</p>
-            {balances && ethBalance < 0.001 && <p className="text-xs text-amber-400/90">Low ETH for gas on {chainLabel}</p>}
+            {lowGas && (
+              <p className="text-xs text-amber-400/90">
+                Low ETH for gas on {chainLabel}
+                {gasRequired !== null && <> · estimated up to {formatGasEth(gasRequired)} ETH</>}
+              </p>
+            )}
             {balanceError && <p className="text-xs text-amber-400/90">Could not load balance</p>}
           </div>
 

@@ -17,16 +17,45 @@ type Obj = Record<string, unknown>
 export const PL_BLOCK_MS_ESTIMATE = 10_750
 const RIPPLE_EPOCH = 946_684_800
 
+/** Every Falcon asset code Activity can show: display symbol and base-unit decimals. */
+const ACTIVITY_ASSETS: Record<string, { label: string; decimals: number }> = {
+  FPL: { label: 'FPL', decimals: 0 },
+  FALCON: { label: 'FPL', decimals: 0 },
+  ETH: { label: 'fETH', decimals: 18 },
+  FETH: { label: 'fETH', decimals: 18 },
+  BASEETH: { label: 'fETH.b', decimals: 18 },
+  FETHB: { label: 'fETH.b', decimals: 18 },
+  USDC: { label: 'fUSDC', decimals: 6 },
+  FUSDC: { label: 'fUSDC', decimals: 6 },
+  QUC: { label: 'fUSDC', decimals: 6 },
+  USD: { label: 'fUSDC', decimals: 6 },
+  BASEUSDC: { label: 'fUSDC.b', decimals: 6 },
+  FUSDCB: { label: 'fUSDC.b', decimals: 6 },
+  BTC: { label: 'fBTC', decimals: 8 },
+  BTC4: { label: 'fBTC', decimals: 8 },
+  FBTC: { label: 'fBTC', decimals: 8 },
+  XBT: { label: 'fBTC', decimals: 8 },
+  BNB: { label: 'fBNB', decimals: 18 },
+  FBNB: { label: 'fBNB', decimals: 18 },
+  XRP: { label: 'fXRP', decimals: 6 },
+  FXRP: { label: 'fXRP', decimals: 6 },
+}
+
+function activityAsset(asset: string) {
+  const k = asset.trim().replace(/[\s_.-]+/g, '').toUpperCase()
+  return Object.prototype.hasOwnProperty.call(ACTIVITY_ASSETS, k) ? ACTIVITY_ASSETS[k] : undefined
+}
+
 /** Wallet display name for a PL asset code. */
 export function assetLabel(asset: string): string {
-  return fAssetLabel(asset)
+  return activityAsset(asset)?.label ?? fAssetLabel(asset)
 }
 
 /** Base units → grouped human string using the asset's decimals (USDC 6, ETH 18, BTC/BTC4 8, FPL 0). */
 export function formatAssetAmount(raw: unknown, asset: string, maxFrac = 8): string {
   let s: string
   try {
-    s = toDecimalString(String(raw ?? '0').trim() || '0', decimalsOf(asset))
+    s = toDecimalString(String(raw ?? '0').trim() || '0', activityAsset(asset)?.decimals ?? decimalsOf(asset))
   } catch {
     return String(raw ?? '')
   }
@@ -82,6 +111,10 @@ const KIND_TYPE: Record<string, string> = {
   rail_deposit: 'BridgeDeposit',
   rail_withdraw: 'BridgeWithdraw',
   eth_v3_deposit: 'EthBridgeDeposit',
+  base_withdraw: 'BridgeWithdraw',
+  eth_pq_withdraw: 'BridgeWithdraw',
+  base_deposit: 'BridgeDeposit',
+  eth_pq_deposit: 'BridgeDeposit',
   rail_challenge: 'BridgeChallenge',
   rail_header: 'RailHeader',
   set_external_addrs: 'LinkAddress',
@@ -206,14 +239,7 @@ export function buildPlActivity({ self, recentTxs, fills, orders, tip, nowMs, po
     if (!hash) continue
     const kind = s(t.kind) || 'tx'
     const height = n(t.height)
-    const assetCode =
-      kind === 'asset_pay' ||
-      kind === 'rail_deposit' ||
-      kind === 'rail_withdraw' ||
-      kind === 'eth_v3_deposit' ||
-      kind === 'credit_asset'
-        ? s(t.asset) || 'FPL'
-        : 'FPL'
+    const assetCode = s(t.asset) || 'FPL'
     const rawAmt = t.amount
     const formattedTopAmt = hasPositiveRaw(rawAmt) ? formatAssetAmount(rawAmt, assetCode) : undefined
     const row: PlActivityRow = {
@@ -358,6 +384,25 @@ export function buildPlActivity({ self, recentTxs, fills, orders, tip, nowMs, po
       } else {
         row.amountLabel = assetLabel(assetCode)
       }
+    } else if (kind === 'base_withdraw' || kind === 'eth_pq_withdraw') {
+      const to = s(t.external_to || t.destination)
+      row.direction = 'out'
+      row.label = kind === 'eth_pq_withdraw' ? 'Bridged out to Ethereum Sepolia' : 'Bridged out to Base Sepolia'
+      row.party = /^0x[0-9a-fA-F]{40}$/.test(to) ? `${to.slice(0, 10)}…${to.slice(-6)}` : to || KIND_TYPE[kind]
+      row.amountLabel = formattedTopAmt ? `−${formattedTopAmt} ${assetLabel(assetCode)}` : '—'
+    } else if (kind === 'base_deposit' || kind === 'eth_pq_deposit' || kind === 'credit_asset' || kind === 'watcher_credit') {
+      row.direction = 'in'
+      row.label =
+        kind === 'base_deposit'
+          ? 'Bridged in from Base Sepolia'
+          : kind === 'eth_pq_deposit'
+            ? 'Bridged in from Ethereum Sepolia'
+            : KIND_LABEL[kind]
+      row.party =
+        kind === 'base_deposit' || kind === 'eth_pq_deposit'
+          ? assetLabel(assetCode)
+          : s(t.to || t.credit_to) || null
+      row.amountLabel = formattedTopAmt ? `+${formattedTopAmt} ${assetLabel(assetCode)}` : '—'
     } else if (kind === 'rail_withdraw') {
       row.direction = 'out'
       row.label = KIND_LABEL.rail_withdraw

@@ -249,6 +249,96 @@ export async function fetchBaseBalances(
   return { eth, usdc: BigInt(usdc) }
 }
 
+export interface BridgeGasEstimate {
+  gas: bigint
+  gasPrice: bigint
+  l1Fee: bigint
+  /** Estimated cost with a 2× margin for gas price changes. */
+  required: bigint
+}
+
+export function bridgeGasCost(gas: bigint, gasPrice: bigint, l1Fee = 0n): bigint {
+  return (gas * gasPrice + l1Fee) * 2n
+}
+
+const BASE_GAS_ORACLE = '0x420000000000000000000000000000000000000F'
+
+/** Read-only estimate of the ETH needed to pay for a deposit on Base Sepolia or Ethereum Sepolia. */
+export async function estimateBridgeDepositGas(opts: {
+  cfg: BaseSepoliaBridgeConfig
+  address: string
+  falconAccount: string
+  asset: 'ETH' | 'USDC'
+  amount?: string
+}): Promise<BridgeGasEstimate> {
+  const { cfg, address, falconAccount, asset } = opts
+  if (!baseVaultReady(cfg)) throw new Error(cfg.chain_name + ' bridge is not configured')
+  const p = baseProvider(cfg)
+  try {
+    const vault = new Contract(cfg.vault, VAULT_ABI, p)
+    const dest = dest20FromAccount(falconAccount)
+    const feePromise = p.getFeeData()
+    // Attach a handler now so a later rejection doesn't go unhandled if estimation fails first.
+    void feePromise.catch(() => undefined)
+    let units = 1n
+    try {
+      const parsed = parseUnits((opts.amount ?? '').trim() || '0', asset === 'ETH' ? 18 : cfg.usdc_decimals)
+      if (parsed > 0n) units = parsed
+    } catch {
+      units = 1n
+    }
+    const ethDepositGas = () => vault.depositEth.estimateGas(dest, { from: address, value: asset === 'ETH' ? units : 1n }) as Promise<bigint>
+    let gas: bigint
+    if (asset === 'ETH') {
+      gas = await ethDepositGas()
+    } else {
+      const token = new Contract(
+        cfg.usdc_token,
+        [...ERC20_ABI, 'function transfer(address to, uint256 amount) returns (bool)'],
+        p,
+      )
+      const allowance = BigInt(await token.allowance(address, cfg.vault))
+      if (allowance >= units) {
+        gas = await vault.depositUsdc.estimateGas(dest, units, { from: address })
+      } else {
+        // The USDC deposit can't be simulated before approval. Estimate the approval,
+        // the vault deposit, and the additional token transfer the deposit performs.
+        const [approval, deposit, transfer] = await Promise.all([
+          token.approve.estimateGas(cfg.vault, units, { from: address }) as Promise<bigint>,
+          ethDepositGas(),
+          (token.transfer.estimateGas(cfg.vault, units, { from: address }) as Promise<bigint>).catch(() => 0n),
+        ])
+        gas = approval + deposit + transfer
+      }
+    }
+    const fee = await feePromise
+    const gasPrice = fee.gasPrice ?? fee.maxFeePerGas
+    if (gasPrice == null || gasPrice <= 0n) throw new Error('Gas price unavailable')
+    let l1Fee = 0n
+    if (cfg.chain_id === 84532) {
+      try {
+        const oracle = new Contract(
+          BASE_GAS_ORACLE,
+          ['function getL1FeeUpperBound(uint256 unsignedTxSize) view returns (uint256)'],
+          p,
+        )
+        // Allow for up to two transactions (approval + deposit).
+        l1Fee = BigInt(await oracle.getL1FeeUpperBound(320)) * (asset === 'USDC' ? 2n : 1n)
+      } catch {
+        l1Fee = 0n
+      }
+    }
+    let required = bridgeGasCost(gas, gasPrice, l1Fee)
+    if (fee.maxFeePerGas != null) {
+      const maxCost = gas * fee.maxFeePerGas + l1Fee
+      if (maxCost > required) required = maxCost
+    }
+    return { gas, gasPrice, l1Fee, required }
+  } finally {
+    p.destroy()
+  }
+}
+
 export interface BaseClaimCheck {
   paid: boolean
   finalized: boolean
