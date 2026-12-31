@@ -2864,8 +2864,8 @@ export default function WalletPage() {
                 const fmt = (v: number) => (hideBalances ? MASK : v.toLocaleString(undefined, { maximumFractionDigits: 6 }))
                 const chips: { label: string; v: number }[] = [
                   { label: 'fUSDC', v: fb.fusdc },
-                  { label: 'F-ETH', v: fb.feth },
-                  { label: 'F-BTC', v: fb.fbtc },
+                  { label: 'fETH', v: fb.feth },
+                  { label: 'fBTC', v: fb.fbtc },
                 ].filter((c) => c.v > 0)
                 return (
                   <div className="wallet-glass px-4 py-2.5 flex items-center gap-3" aria-label="Falcon balance">
