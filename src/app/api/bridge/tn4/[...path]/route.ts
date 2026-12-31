@@ -5,7 +5,7 @@ import { walletApiAuthHeaders } from '@/lib/walletd'
 // Proxy to the lead operator's bridge intake (testnet4 design test). The intake holds no
 // user keys or coins; it coordinates the operators' presigning ceremony.
 const BASE = (process.env.FPL_BRIDGE_INTAKE_URL || '').replace(/\/$/, '')
-const ALLOWED = /^v1\/(info|faucet|deposits|deposits\/[0-9a-f]{16}|deposits\/[0-9a-f]{16}\/signatures)$/
+const ALLOWED = /^v1\/(info|faucet|vault-deposits|deposits|deposits\/[0-9a-f]{16}|deposits\/[0-9a-f]{16}\/signatures)$/
 
 async function forward(req: NextRequest, path: string[], method: 'GET' | 'POST') {
   const p = path.join('/')
