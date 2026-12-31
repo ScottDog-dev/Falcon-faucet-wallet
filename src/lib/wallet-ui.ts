@@ -8,6 +8,8 @@ export const TOKEN_CHIP: Record<string, string> = {
   falcon: 'from-brand-400 to-brand-600 text-slate-950',
   fusdc: 'from-sky-400 to-blue-600 text-white',
   feth: 'from-violet-400 to-indigo-600 text-white',
+  'fusdc-base': 'from-cyan-400 to-blue-600 text-white',
+  'feth-base': 'from-indigo-400 to-blue-600 text-white',
   fbtc: 'from-orange-400 to-amber-600 text-slate-950',
   fbnb: 'from-yellow-300 to-amber-500 text-slate-950',
   eth: 'from-violet-400 to-indigo-600 text-white',
@@ -28,6 +30,8 @@ export function shortTokenLabel(id: string): string {
     falcon: 'F',
     fusdc: 'U',
     feth: 'E',
+    'fusdc-base': 'U',
+    'feth-base': 'E',
     fbtc: '₿',
     fbnb: 'B',
     eth: 'E',
@@ -45,6 +49,8 @@ export type FalconBalances = {
   falcon: number
   fusdc: number
   feth: number
+  'fusdc-base': number
+  'feth-base': number
   fbtc: number
   fbnb: number
 }
@@ -64,6 +70,8 @@ export function parseFalconBalances(account: {
     falcon: account?.balance ?? 0,
     fusdc: account?.assets?.fusdc?.balance ?? 0,
     feth: find('ETH', 'ETH', 'FETH', 'fETH'),
+    'fusdc-base': find('BASE_USDC', 'BASE_USDC', 'fUSDC.b', 'FUSDC_B'),
+    'feth-base': find('BASE_ETH', 'BASE_ETH', 'fETH.b', 'FETH_B'),
     fbtc: account?.assets?.fbtc?.balance ?? find('BTC4', 'BTC4', 'BTC', 'FBTC', 'fBTC'),
     fbnb: find('BNB', 'BNB', 'FBNB', 'fBNB'),
   }

@@ -384,6 +384,8 @@ export default function WalletPage() {
     falcon: true,
     fusdc: true,
     feth: true,
+    'fusdc-base': true,
+    'feth-base': true,
     fbtc: true,
     fbnb: false,
   })
@@ -404,7 +406,7 @@ export default function WalletPage() {
   const [spotPrices, setSpotPrices] = useState<SpotPrices>({ eth: 0, btc: 0, bnb: 0, usdc: 1, xrp: 0 })
   const [bridgeInitialMode, setBridgeInitialMode] = useState<'deposit' | 'withdraw' | 'send' | 'receive'>('deposit')
   const [bridgeInitialRoute, setBridgeInitialRoute] = useState<
-    'fusdc-sepolia' | 'feth-sepolia' | 'fbnb-bsc' | 'fbtc-btc' | 'fxrp-xrpl'
+    'fusdc-sepolia' | 'feth-sepolia' | 'fusdc-base' | 'feth-base' | 'fbnb-bsc' | 'fbtc-btc' | 'fxrp-xrpl'
   >('fusdc-sepolia')
   const [bridgeInitialSpvTxid, setBridgeInitialSpvTxid] = useState('')
   const [receiveAssetId, setReceiveAssetId] = useState<MultiChainAssetId>('falcon')
@@ -3549,6 +3551,18 @@ export default function WalletPage() {
                         } else if (!fethTok) {
                           detail = asset.subtitle
                         }
+                      } else if (asset.id === 'fusdc-base') {
+                        const tok = account?.assets?.tokens?.find(
+                          (t) => t.currency === 'BASE_USDC' || t.symbol === 'fUSDC.b' || t.symbol === 'FUSDC_B',
+                        )
+                        balanceLabel = (tok?.balance ?? 0).toLocaleString(undefined, { maximumFractionDigits: 4 })
+                        detail = asset.subtitle
+                      } else if (asset.id === 'feth-base') {
+                        const tok = account?.assets?.tokens?.find(
+                          (t) => t.currency === 'BASE_ETH' || t.symbol === 'fETH.b' || t.symbol === 'FETH_B',
+                        )
+                        balanceLabel = (tok?.balance ?? 0).toLocaleString(undefined, { maximumFractionDigits: 6 })
+                        detail = asset.subtitle
                       } else if (asset.id === 'fbnb') {
                         const fbnbTok = account?.assets?.tokens?.find(
                           (t) => t.currency === 'BNB' || t.symbol === 'FBNB',
@@ -3828,8 +3842,8 @@ export default function WalletPage() {
                                 </div>
                               )}
                               {(chain.id === 'eth' || chain.id === 'usdc') && hasEvmKey && network.networkId === 2300 && (
-                                <div className="text-[10px] text-slate-500 mt-0.5 font-sans">
-                                  New deposits from Ethereum Sepolia are paused
+                                <div className="text-[10px] text-slate-400 mt-0.5 font-sans">
+                                  PQ bridge · daily checkpoints + 6h safety window
                                 </div>
                               )}
                               {chain.id === 'xrp' && hasXrp && xrplClassicBal === '0' && (
@@ -3846,7 +3860,7 @@ export default function WalletPage() {
 
                           {network.networkId === 2300 &&
                             hasKey &&
-                            (isBaseChainRow(chain.id) || chain.id === 'btc' || chain.id === 'xrp') && (
+                            (chain.id === 'eth' || chain.id === 'usdc' || isBaseChainRow(chain.id) || chain.id === 'btc' || chain.id === 'xrp') && (
                               <div className="mt-2 flex justify-end">
                                 <button
                                   type="button"
@@ -3855,13 +3869,17 @@ export default function WalletPage() {
                                     setBridgeInitialSpvTxid('')
                                     setBridgeInitialMode('deposit')
                                     setBridgeInitialRoute(
-                                      chain.id === 'base-eth'
+                                      chain.id === 'eth'
                                         ? 'feth-sepolia'
-                                        : chain.id === 'base-usdc'
+                                        : chain.id === 'usdc'
                                           ? 'fusdc-sepolia'
-                                          : chain.id === 'btc'
-                                            ? 'fbtc-btc'
-                                            : 'fxrp-xrpl',
+                                          : chain.id === 'base-eth'
+                                            ? 'feth-base'
+                                            : chain.id === 'base-usdc'
+                                              ? 'fusdc-base'
+                                              : chain.id === 'btc'
+                                                ? 'fbtc-btc'
+                                                : 'fxrp-xrpl',
                                     )
                                     setWalletSection('bridge')
                                   }}

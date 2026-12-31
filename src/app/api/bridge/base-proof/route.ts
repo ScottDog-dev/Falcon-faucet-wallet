@@ -36,6 +36,8 @@ export async function GET(req: Request) {
 
   const noteId = sp.get('note_id')?.trim() ?? ''
   const account = sp.get('account')?.trim() ?? ''
+  const chain = (sp.get('chain')?.trim() ?? 'base').toLowerCase()
+  const isEth = chain === 'ethereum' || chain === 'eth'
 
   let upstream: string
   if (noteId) {
@@ -59,12 +61,12 @@ export async function GET(req: Request) {
       qs.set('cp_index', cpIndex)
     }
     const qstr = qs.toString()
-    upstream = base + '/base-withdrawal-proof/' + clean + (qstr ? '?' + qstr : '')
+    upstream = base + (isEth ? '/eth-withdrawal-proof/' : '/base-withdrawal-proof/') + clean + (qstr ? '?' + qstr : '')
   } else if (account) {
     if (!ACCOUNT_RE.test(account)) {
       return NextResponse.json({ found: false, error: 'Invalid Falcon account name' }, { status: 400 })
     }
-    upstream = base + '/base-claims?account=' + encodeURIComponent(account)
+    upstream = base + (isEth ? '/eth-claims?account=' : '/base-claims?account=') + encodeURIComponent(account)
   } else {
     return NextResponse.json(
       { found: false, error: 'Provide note_id or account query parameter' },

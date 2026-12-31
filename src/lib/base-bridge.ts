@@ -71,14 +71,59 @@ export const BASE_SEPOLIA_BUNDLED: BaseSepoliaBridgeConfig = {
   ...BASE_SEPOLIA_DEFAULTS,
   ...bridgeManifest.base_sepolia,
 }
+
+export const ETH_SEPOLIA_PQ_DEFAULTS: BaseSepoliaBridgeConfig = {
+  chain_id: 11155111,
+  chain_name: 'Ethereum Sepolia',
+  rpc_url: 'https://ethereum-sepolia-rpc.publicnode.com',
+  explorer_url: 'https://sepolia.etherscan.io',
+  usdc_token: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238',
+  usdc_decimals: 6,
+  vault: '',
+  checkpoint_bridge: '',
+}
+
+export const ETH_SEPOLIA_PQ_BUNDLED: BaseSepoliaBridgeConfig = {
+  ...ETH_SEPOLIA_PQ_DEFAULTS,
+  ...(bridgeManifest as { eth_sepolia_pq?: Partial<BaseSepoliaBridgeConfig> }).eth_sepolia_pq,
+}
+
+export async function fetchEthSepoliaPqConfig(): Promise<BaseSepoliaBridgeConfig> {
+  try {
+    const res = await fetch('/config/pl-2300-bridge.json', { cache: 'no-store' })
+    if (!res.ok) return ETH_SEPOLIA_PQ_BUNDLED
+    const j = (await res.json()) as { eth_sepolia_pq?: Partial<BaseSepoliaBridgeConfig> }
+    const c = { ...ETH_SEPOLIA_PQ_DEFAULTS, ...(j.eth_sepolia_pq ?? {}) }
+    if (
+      !ethPqVaultReady(c) ||
+      !ethPqCheckpointReady(c) ||
+      c.vault.toLowerCase() !== ETH_SEPOLIA_PQ_BUNDLED.vault.toLowerCase() ||
+      c.checkpoint_bridge.toLowerCase() !== ETH_SEPOLIA_PQ_BUNDLED.checkpoint_bridge.toLowerCase()
+    ) {
+      return ETH_SEPOLIA_PQ_BUNDLED
+    }
+    return c
+  } catch {
+    return ETH_SEPOLIA_PQ_BUNDLED
+  }
+}
+
 const SUPERSEDED_VAULTS = new Set(['0xf0c9d12eac11de839eb446c8e4833df87915a694'])
 const SUPERSEDED_CHECKPOINTS = new Set(['0x5a35febf9d3c19f8397d1ebbccb9c3efd85cde53'])
 export function baseVaultReady(cfg: BaseSepoliaBridgeConfig | null | undefined): boolean {
-  return !!cfg && cfg.chain_id === 84532 && isAddr(cfg.vault) && !SUPERSEDED_VAULTS.has(cfg.vault.toLowerCase())
+  return !!cfg && (cfg.chain_id === 84532 || cfg.chain_id === 11155111) && isAddr(cfg.vault) && !SUPERSEDED_VAULTS.has(cfg.vault.toLowerCase())
 }
 
 export function baseCheckpointReady(cfg: BaseSepoliaBridgeConfig | null | undefined): boolean {
-  return !!cfg && cfg.chain_id === 84532 && isAddr(cfg.checkpoint_bridge) && !SUPERSEDED_CHECKPOINTS.has(cfg.checkpoint_bridge.toLowerCase())
+  return !!cfg && (cfg.chain_id === 84532 || cfg.chain_id === 11155111) && isAddr(cfg.checkpoint_bridge) && !SUPERSEDED_CHECKPOINTS.has(cfg.checkpoint_bridge.toLowerCase())
+}
+
+export function ethPqVaultReady(cfg: BaseSepoliaBridgeConfig | null | undefined): boolean {
+  return !!cfg && cfg.chain_id === 11155111 && isAddr(cfg.vault)
+}
+
+export function ethPqCheckpointReady(cfg: BaseSepoliaBridgeConfig | null | undefined): boolean {
+  return !!cfg && cfg.chain_id === 11155111 && isAddr(cfg.checkpoint_bridge)
 }
 
 export const VAULT_ABI = [
@@ -195,7 +240,7 @@ export async function fetchBaseBalances(
 ): Promise<{ eth: bigint; usdc: bigint }> {
   if (!baseVaultReady(cfg)) throw new Error('The Base Sepolia bridge is not configured')
   const p = baseProvider(cfg)
-  await assertBaseChain(p)
+  await assertBaseChain(p, cfg.chain_id, cfg.chain_name)
   const token = new Contract(cfg.usdc_token, ['function balanceOf(address) view returns (uint256)'], p)
   const [eth, usdc] = await Promise.all([
     p.getBalance(address),
@@ -245,9 +290,9 @@ export function formatCountdown(secs: number): string {
   return h > 0 ? h + 'h ' + m + 'm' : m + 'm ' + (s % 60) + 's'
 }
 
-async function assertBaseChain(p: JsonRpcProvider): Promise<void> {
+async function assertBaseChain(p: JsonRpcProvider, expectedChainId = 84532, chainName = 'Base Sepolia'): Promise<void> {
   const n = await p.getNetwork()
-  if (Number(n.chainId) !== 84532) throw new Error('RPC is not Base Sepolia (chain 84532)')
+  if (Number(n.chainId) !== expectedChainId) throw new Error('RPC is not ' + chainName + ' (chain ' + expectedChainId + ')')
 }
 
 export async function depositBase(opts: {
@@ -262,7 +307,7 @@ export async function depositBase(opts: {
   if (!opts.falconAccount.trim()) throw new Error('Falcon account required')
   const dest20 = dest20FromAccount(opts.falconAccount)
   const p = baseProvider(opts.cfg)
-  await assertBaseChain(p)
+  await assertBaseChain(p, opts.cfg.chain_id, opts.cfg.chain_name)
   const signer = new Wallet(opts.evmPrivateKey, p)
   const vault = new Contract(opts.cfg.vault, VAULT_ABI, signer)
   let tx
@@ -369,20 +414,26 @@ export function parseClaimBundle(text: string): BaseClaimBundle {
 }
 
 /** Fetch Base withdrawal/refund notes for a Falcon account from /api/bridge/base-proof. */
-export async function fetchBaseClaims(account: string): Promise<{ configured: boolean; claims: BaseClaimSummary[] }> {
-  const res = await fetch('/api/bridge/base-proof?account=' + encodeURIComponent(account), { cache: 'no-store' })
+export async function fetchBaseClaims(
+  account: string,
+  chain: 'base' | 'ethereum' = 'base',
+): Promise<{ configured: boolean; claims: BaseClaimSummary[] }> {
+  const qs = new URLSearchParams({ account })
+  if (chain === 'ethereum') qs.set('chain', 'ethereum')
+  const res = await fetch('/api/bridge/base-proof?' + qs.toString(), { cache: 'no-store' })
   if (res.status === 503) return { configured: false, claims: [] }
   const j = (await res.json()) as { claims?: BaseClaimSummary[]; error?: string }
-  if (!res.ok) throw new Error(j.error || 'Could not load Base withdrawals')
+  if (!res.ok) throw new Error(j.error || 'Could not load withdrawals')
   return { configured: true, claims: Array.isArray(j.claims) ? j.claims : [] }
 }
 
-/** Fetch a Base withdrawal proof bundle by 32-byte noteId from /api/bridge/base-proof. */
+/** Fetch a Base or Ethereum PQ withdrawal proof bundle by 32-byte noteId from /api/bridge/base-proof. */
 export async function fetchBaseProofBundle(
   noteId: string,
-  opts?: { epoch?: number; cpIndex?: number },
+  opts?: { epoch?: number; cpIndex?: number; chain?: 'base' | 'ethereum' },
 ): Promise<BaseClaimBundle> {
   const qs = new URLSearchParams({ note_id: noteId.trim() })
+  if (opts?.chain === 'ethereum') qs.set('chain', 'ethereum')
   if (opts?.epoch !== undefined) qs.set('epoch', String(opts.epoch))
   if (opts?.cpIndex !== undefined) qs.set('cp_index', String(opts.cpIndex))
   const res = await fetch('/api/bridge/base-proof?' + qs.toString(), { cache: 'no-store' })
@@ -412,7 +463,7 @@ export async function claimBaseWithdrawal(opts: {
   if (!baseVaultReady(opts.cfg)) throw new Error('The Base Sepolia bridge is not deployed yet')
   const b = opts.bundle
   const p = baseProvider(opts.cfg)
-  await assertBaseChain(p)
+  await assertBaseChain(p, opts.cfg.chain_id, opts.cfg.chain_name)
   const signer = new Wallet(opts.evmPrivateKey, p)
   const vault = new Contract(opts.cfg.vault, VAULT_ABI, signer)
   if (await vault.paid(b.noteId)) throw new Error('This withdrawal has already been paid')
