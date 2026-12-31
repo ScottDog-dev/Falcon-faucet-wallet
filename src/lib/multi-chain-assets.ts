@@ -7,7 +7,7 @@
  *   XRP is today’s XRPL (secp/ed25519) — separate r… from Falcon-512.
  */
 
-export type FalconAssetId = 'falcon' | 'fusdc' | 'feth' | 'fbtc' | 'fbnb'
+export type FalconAssetId = 'falcon' | 'fusdc' | 'feth' | 'fusdc-base' | 'feth-base' | 'fbtc' | 'fbnb'
 export type NativeChainId = 'eth' | 'btc' | 'bnb' | 'xrp'
 /** Multi-chain tab display rows (USDC separate from ETH; XRP = classic XRPL). */
 export type BaseChainRowId = 'base-eth' | 'base-usdc'
@@ -47,7 +47,7 @@ export const FALCON_WALLET_ASSETS: FalconAssetDef[] = [
   {
     id: 'fusdc',
     symbol: 'fUSDC',
-    subtitle: 'Bridged USDC on Falcon (via Base Sepolia)',
+    subtitle: 'Bridged USDC on Falcon (Ethereum Sepolia · daily checkpoints)',
     status: 'live',
     canSend: true,
     canReceive: true,
@@ -57,12 +57,32 @@ export const FALCON_WALLET_ASSETS: FalconAssetDef[] = [
   {
     id: 'feth',
     symbol: 'fETH',
-    subtitle: 'Bridged ETH on Falcon (via Base Sepolia)',
+    subtitle: 'Bridged ETH on Falcon (Ethereum Sepolia · daily checkpoints)',
     status: 'live',
     canSend: true,
     canReceive: true,
     canBridge: true,
     currency: 'ETH',
+  },
+  {
+    id: 'fusdc-base',
+    symbol: 'fUSDC.b',
+    subtitle: 'Bridged USDC on Falcon (Base Sepolia · ~75m checkpoints)',
+    status: 'live',
+    canSend: false,
+    canReceive: true,
+    canBridge: true,
+    currency: 'BASE_USDC',
+  },
+  {
+    id: 'feth-base',
+    symbol: 'fETH.b',
+    subtitle: 'Bridged ETH on Falcon (Base Sepolia · ~75m checkpoints)',
+    status: 'live',
+    canSend: false,
+    canReceive: true,
+    canBridge: true,
+    currency: 'BASE_ETH',
   },
   {
     id: 'fbtc',

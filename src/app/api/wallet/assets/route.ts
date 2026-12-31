@@ -65,6 +65,14 @@ export async function GET(req: NextRequest) {
           hasTrustLine: true,
         })
       }
+      const baseEth = satsOf(acct.assets, 'BASE_ETH')
+      const baseUsdc = satsOf(acct.assets, 'BASE_USDC')
+      if (baseEth) {
+        tokens.push({ symbol: 'fETH.b', currency: 'BASE_ETH', issuer: '', balance: baseEth / 1e18, hasTrustLine: true })
+      }
+      if (baseUsdc) {
+        tokens.push({ symbol: 'fUSDC.b', currency: 'BASE_USDC', issuer: '', balance: baseUsdc / 1e6, hasTrustLine: true })
+      }
       if (bnb) {
         tokens.push({
           symbol: 'FBNB',

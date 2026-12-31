@@ -7,12 +7,13 @@ import type { StoredWallet } from '@/lib/wallet-store'
 import { plAccountId } from '@/lib/pl-names'
 import { authenticatePasskey } from '@/lib/passkey'
 import { decryptSeed } from '@/lib/wallet-crypto'
-import { signBaseWithdraw } from '@/lib/pl-wallet-sign'
+import { signBaseWithdraw, signEthPqWithdraw } from '@/lib/pl-wallet-sign'
 import { fetchSequenceInfo } from '@/lib/wallet-submit'
 import { loadPendingPegOut, submitExact } from '@/lib/pl-dest-lock'
 import type { NetworkKey } from '@/lib/networks'
 import {
   BASE_SEPOLIA_BUNDLED,
+  ETH_SEPOLIA_PQ_BUNDLED,
   baseCheckpointReady,
   baseVaultReady,
   checkBaseClaim,
@@ -22,6 +23,7 @@ import {
   fetchBaseClaims,
   fetchBaseProofBundle,
   fetchBaseSepoliaConfig,
+  fetchEthSepoliaPqConfig,
   fetchCheckpointStatus,
   formatCountdown,
   parseClaimBundle,
@@ -65,9 +67,11 @@ function readPending(key: string): PendingBurn | null {
 export function BaseBridgeForm({
   wallet,
   asset,
+  chain = 'base',
   direction,
   networkKey,
-  falconBalance,
+  falconBalance: currentFalconBalance,
+  legacyFalconBalance,
   falconLoading,
   falconError,
   onRefreshFalcon,
@@ -76,16 +80,21 @@ export function BaseBridgeForm({
 }: {
   wallet: StoredWallet
   asset: Asset
+  chain?: 'base' | 'ethereum'
   direction: 'deposit' | 'withdraw'
   networkKey: NetworkKey
   falconBalance: number
+  legacyFalconBalance?: number
   falconLoading: boolean
   falconError: string | null
   onRefreshFalcon: () => void
   onBusyChange: (busy: boolean) => void
   legacy?: ReactNode
 }) {
-  const [cfg, setCfg] = useState(BASE_SEPOLIA_BUNDLED)
+  const isEth = chain === 'ethereum'
+  const bundled = isEth ? ETH_SEPOLIA_PQ_BUNDLED : BASE_SEPOLIA_BUNDLED
+  const chainLabel = isEth ? 'Ethereum Sepolia' : 'Base Sepolia'
+  const [cfg, setCfg] = useState(bundled)
   const [status, setStatus] = useState<CheckpointStatus | null>(null)
   const [statusError, setStatusError] = useState<string | null>(null)
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
@@ -110,29 +119,45 @@ export function BaseBridgeForm({
   const hasEvm = !!(wallet.evmAddress && wallet.evmEncrypted)
   const ready = baseVaultReady(cfg)
   const decimals = asset === 'ETH' ? 18 : cfg.usdc_decimals
-  const falconSymbol = asset === 'ETH' ? 'fETH' : 'fUSDC'
-  const pendingKey = 'falcon-base-withdraw-pending-v1|' + BASE_SEPOLIA_BUNDLED.vault.toLowerCase() + '|' + falconId.toLowerCase() + '|' + asset
+  const [separateActive, setSeparateActive] = useState<boolean | null>(null)
+  const legacyBase = !isEth && separateActive === false
+  const falconBalance = legacyBase && legacyFalconBalance !== undefined ? legacyFalconBalance : currentFalconBalance
+  const falconSymbol = isEth || legacyBase ? (asset === 'ETH' ? 'fETH' : 'fUSDC') : (asset === 'ETH' ? 'fETH.b' : 'fUSDC.b')
+  const sourceLabel = isEth ? 'Ethereum' : 'Base'
+  // Keep the original Base key so withdrawals saved before the split are not lost.
+  const pendingKey = isEth
+    ? 'falcon-evm-withdraw-pending-v1|' + chain + '|' + bundled.vault.toLowerCase() + '|' + falconId.toLowerCase() + '|' + asset
+    : 'falcon-base-withdraw-pending-v1|' + bundled.vault.toLowerCase() + '|' + falconId.toLowerCase() + '|' + asset
   const [pending, setPending] = useState<PendingBurn | null>(null)
 
   const loadClaims = useCallback(async () => {
-    try {
-      const res = await fetchBaseClaims(falconId)
-      setClaims(res.claims.filter((c) => (c.isUsdc ? 'USDC' : 'ETH') === asset))
-    } catch {
-      // Manual note ID and pasted proof remain available.
-    }
-  }, [falconId, asset])
+    // /base-claims also reports activation and is available through the existing gateway.
+    const activation = fetchBaseClaims(falconId, 'base');
+    const claimsReq = chain === 'base' ? activation : fetchBaseClaims(falconId, chain);
+    await Promise.all([
+      activation.then((s) => {
+        if (s.configured) setSeparateActive(s.separateActive === true);
+      }).catch(() => {
+        // The action itself checks activation again before signing.
+      }),
+      claimsReq.then((res) => {
+        setClaims(res.claims.filter((c) => (c.isUsdc ? 'USDC' : 'ETH') === asset));
+      }).catch(() => {
+        // Manual note ID and pasted proof remain available.
+      }),
+    ]);
+  }, [falconId, asset, chain]);
 
   const refreshStatus = useCallback(async () => {
     try {
-      const c = await fetchBaseSepoliaConfig()
+      const c = isEth ? await fetchEthSepoliaPqConfig() : await fetchBaseSepoliaConfig()
       setCfg(c)
       setStatus(await fetchCheckpointStatus(c))
       setStatusError(null)
     } catch (e) {
       setStatusError(message(e, 'Checkpoint status unavailable'))
     }
-  }, [])
+  }, [isEth])
 
   const refreshBalances = useCallback(async () => {
     if (!wallet.evmAddress) return
@@ -248,7 +273,12 @@ export function BaseBridgeForm({
     await run('Deposit failed', async () => {
       if (!ready || !hasEvm) throw new Error('Open Multi-chain ETH first')
       const v = exactAmount(amount)
-      if (source !== null && v > source) throw new Error('Not enough ' + asset + ' on Base Sepolia')
+      if (isEth) {
+        const s = await fetchBaseClaims(falconId, 'base')
+        if (s.configured) setSeparateActive(s.separateActive === true)
+        if (!s.separateActive) throw new Error('The Ethereum Sepolia bridge is not active yet. Try again later.')
+      }
+      if (source !== null && v > source) throw new Error('Not enough ' + asset + ' on ' + chainLabel)
       setStep('Waiting for passkey…')
       const key = await evmKey()
       const r = await depositBase({
@@ -275,7 +305,7 @@ export function BaseBridgeForm({
     // Link the new withdrawal to its proof when Falcon has recorded it.
     for (let i = 0; i < 8; i++) {
       try {
-        const res = await fetchBaseClaims(falconId)
+        const res = await fetchBaseClaims(falconId, chain)
         const mine = res.claims.filter((c) => (c.isUsdc ? 'USDC' : 'ETH') === asset)
         setClaims(mine)
         if (p.previousNotes) {
@@ -309,7 +339,18 @@ export function BaseBridgeForm({
         }
       } else {
         const v = exactAmount(withdrawAmount)
-        if (Number(withdrawAmount) > falconBalance) {
+        const activation = await fetchBaseClaims(falconId, 'base')
+        if (!activation.configured && isEth) {
+          throw new Error('Could not check whether the Ethereum Sepolia bridge is active. Try again.')
+        }
+        // An unconfigured proof service keeps the previous Base behaviour only if
+        // the separated balance is absent; prefer checking activation when possible.
+        const active = activation.configured ? activation.separateActive === true : true
+        if (activation.configured) setSeparateActive(active)
+        if (isEth && !active) throw new Error('The Ethereum Sepolia bridge is not active yet. Try again later.')
+        const useLegacyBase = !isEth && !active
+        const available = useLegacyBase && legacyFalconBalance !== undefined ? legacyFalconBalance : currentFalconBalance
+        if (Number(withdrawAmount) > available) {
           throw new Error('Not enough ' + falconSymbol + ' on Falcon')
         }
         setStep('Waiting for passkey…')
@@ -318,18 +359,27 @@ export function BaseBridgeForm({
         const seq = await fetchSequenceInfo(falconId, networkKey)
         let previousNotes: string[] | null = null
         try {
-          previousNotes = (await fetchBaseClaims(falconId)).claims.map((c) => norm(c.noteId))
+          previousNotes = (await fetchBaseClaims(falconId, chain)).claims.map((c) => norm(c.noteId))
         } catch {
           previousNotes = null
         }
-        const tx = await signBaseWithdraw({
-          account: falconId,
-          sequence: seq.sequence,
-          asset,
-          amount: v,
-          externalTo: wallet.evmAddress!,
-          falconSecret,
-        })
+        const tx = isEth
+          ? await signEthPqWithdraw({
+              account: falconId,
+              sequence: seq.sequence,
+              asset,
+              amount: v,
+              externalTo: wallet.evmAddress!,
+              falconSecret,
+            })
+          : await signBaseWithdraw({
+              account: falconId,
+              sequence: seq.sequence,
+              asset: !active ? asset : asset === 'ETH' ? 'BASE_ETH' : 'BASE_USDC',
+              amount: v,
+              externalTo: wallet.evmAddress!,
+              falconSecret,
+            })
         if (!tx.rawJson) throw new Error('Could not sign withdrawal')
         p = { rawJson: tx.rawJson, txId: tx.tx_id, sequence: seq.sequence, amount: v.toString(), previousNotes }
         // Store before broadcasting so an uncertain response can only resend the same signed transaction.
@@ -350,7 +400,7 @@ export function BaseBridgeForm({
       clearPending()
       setWithdrawAmount('')
       setBundleText('')
-      setDone({ text: 'Bridge out submitted. Once Falcon includes it in a finalized checkpoint, you can claim ' + asset + ' on Base Sepolia here.' })
+      setDone({ text: 'Bridge out submitted. Once Falcon includes it in a finalized checkpoint, you can claim ' + asset + ' on ' + chainLabel + ' here.' })
       onRefreshFalcon()
       setStep('Looking for your withdrawal…')
       await finishBurn(p)
@@ -365,7 +415,7 @@ export function BaseBridgeForm({
     setBundleText('')
     try {
       const found = claims.find((c) => norm(c.noteId) === norm(nid))
-      const b = await fetchBaseProofBundle(nid, found?.checkpointEpoch ? { epoch: found.checkpointEpoch } : undefined)
+      const b = await fetchBaseProofBundle(nid, { ...(found?.checkpointEpoch ? { epoch: found.checkpointEpoch } : {}), chain })
       setBundleText(JSON.stringify(b, null, 2))
     } catch (e) {
       setError(message(e, 'Could not fetch proof bundle'))
@@ -382,7 +432,7 @@ export function BaseBridgeForm({
       const key = await evmKey()
       // claimBaseWithdrawal resolves the checkpoint index on Base; the API proof's cpIndex is not used.
       const r = await claimBaseWithdrawal({ cfg, evmPrivateKey: key, bundle: b, onStep: setStep })
-      setDone({ text: 'Withdrawal paid on Base Sepolia.', tx: r.txHash })
+      setDone({ text: 'Withdrawal paid on ' + chainLabel + '.', tx: r.txHash })
       setBundleText('')
       setNoteLookup('')
       void refreshBalances()
@@ -396,11 +446,16 @@ export function BaseBridgeForm({
 
   return (
     <div className="space-y-4" data-testid="base-bridge-form">
+      {isEth && separateActive === false && (
+        <p className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs text-amber-200">
+          The Ethereum Sepolia bridge will be available after the next Falcon testnet upgrade.
+        </p>
+      )}
       {direction === 'deposit' ? (
         <>
           <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-sm font-semibold text-emerald-300">{asset} (Base) → {falconSymbol}</div>
+              <div className="text-sm font-semibold text-emerald-300">{asset} ({sourceLabel}) → {falconSymbol}</div>
               <button
                 type="button"
                 onClick={() => { void refreshBalances(); onRefreshFalcon(); void refreshStatus() }}
@@ -413,13 +468,13 @@ export function BaseBridgeForm({
             <div className="text-2xl font-bold text-white font-mono">
               {source === null ? (balanceLoading ? '…' : '—') : fmt(sourceText)} {asset}
             </div>
-            <p className="text-xs text-slate-500">Available on Multi-chain · Base Sepolia</p>
-            {balances && ethBalance < 0.001 && <p className="text-xs text-amber-400/90">Low ETH for gas on Base Sepolia</p>}
+            <p className="text-xs text-slate-500">Available on Multi-chain · {chainLabel}</p>
+            {balances && ethBalance < 0.001 && <p className="text-xs text-amber-400/90">Low ETH for gas on {chainLabel}</p>}
             {balanceError && <p className="text-xs text-amber-400/90">Could not load balance</p>}
           </div>
 
           <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-200/90 flex justify-between gap-2">
-            <span>{asset === 'ETH' ? 'FETH' : 'F-USDC'} ready</span>
+            <span>{falconSymbol} ready</span>
             <span className="font-mono tabular-nums">{falconLoading ? '…' : fmt(falconBalance)}</span>
           </div>
 
@@ -468,7 +523,7 @@ export function BaseBridgeForm({
         <>
           <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-sm font-semibold text-amber-300">{falconSymbol} → {asset} (Base)</div>
+              <div className="text-sm font-semibold text-amber-300">{falconSymbol} → {asset} ({sourceLabel})</div>
               <button
                 type="button"
                 onClick={() => { onRefreshFalcon(); void loadClaims(); void refreshStatus() }}
@@ -487,7 +542,7 @@ export function BaseBridgeForm({
 
           <div className="space-y-1.5">
             <div className="text-[10px] uppercase tracking-wide text-slate-500 font-medium">Amount</div>
-            <label htmlFor="base-withdraw-amount" className="text-xs text-slate-400">{asset === 'ETH' ? 'FETH' : 'F-USDC'}</label>
+            <label htmlFor="base-withdraw-amount" className="text-xs text-slate-400">{falconSymbol}</label>
             <input
               id="base-withdraw-amount"
               type="number"
@@ -520,7 +575,7 @@ export function BaseBridgeForm({
           </div>
           {wallet.evmAddress && (
             <p className="text-[11px] text-slate-500 font-mono truncate" title={wallet.evmAddress}>
-              → {wallet.evmAddress.slice(0, 10)}…{wallet.evmAddress.slice(-6)} · Base Sepolia
+              → {wallet.evmAddress.slice(0, 10)}…{wallet.evmAddress.slice(-6)} · {chainLabel}
             </p>
           )}
           <button
@@ -555,7 +610,7 @@ export function BaseBridgeForm({
                         setFetchingProof(true)
                         setError(null)
                         setBundleText('')
-                        void fetchBaseProofBundle(c.noteId, c.checkpointEpoch ? { epoch: c.checkpointEpoch } : undefined)
+                        void fetchBaseProofBundle(c.noteId, { ...(c.checkpointEpoch ? { epoch: c.checkpointEpoch } : {}), chain })
                           .then((b) => setBundleText(JSON.stringify(b, null, 2)))
                           .catch((e) => setError(message(e, 'Could not fetch proof bundle')))
                           .finally(() => setFetchingProof(false))
@@ -574,7 +629,7 @@ export function BaseBridgeForm({
                 value={noteLookup}
                 onChange={(e) => setNoteLookup(e.target.value)}
                 placeholder="0x… withdrawal note ID (auto-fetch proof)"
-                aria-label="Base withdrawal note ID"
+                aria-label={sourceLabel + ' withdrawal note ID'}
                 spellCheck={false}
                 className="input-field flex-1 min-w-0 font-mono text-xs"
                 disabled={busy || fetchingProof}
@@ -604,13 +659,13 @@ export function BaseBridgeForm({
                 {claimCheckError ? (
                   <p className="text-amber-400">{claimCheckError}</p>
                 ) : !claimCheck ? (
-                  <p className="text-slate-500">Checking on Base Sepolia…</p>
+                  <p className="text-slate-500">Checking on {chainLabel}…</p>
                 ) : claimCheck.paid ? (
                   <p>This withdrawal has already been paid.</p>
                 ) : claimCheck.frozen ? (
                   <p className="text-amber-400">This checkpoint is frozen after a challenge. Withdrawals against it are blocked.</p>
                 ) : claimCheck.finalized ? (
-                  <p className="text-emerald-300">Ready to claim on Base Sepolia.</p>
+                  <p className="text-emerald-300">Ready to claim on {chainLabel}.</p>
                 ) : (
                   <p className="text-amber-400">
                     {claimCheck.waitSecs > 0
@@ -630,7 +685,7 @@ export function BaseBridgeForm({
               }
               className="btn-primary w-full disabled:opacity-40"
             >
-              {busy ? step ?? 'Working…' : 'Claim withdrawal on Base Sepolia'}
+              {busy ? step ?? 'Working…' : 'Claim withdrawal on ' + chainLabel}
             </button>
           </div>
         </>
@@ -638,7 +693,7 @@ export function BaseBridgeForm({
 
       {!ready && (
         <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-          The Base Sepolia bridge is not available right now.
+          The {chainLabel} bridge is not available right now.
         </p>
       )}
 
@@ -657,7 +712,7 @@ export function BaseBridgeForm({
               {cfg.checkpoint_bridge}
             </a>
           </div>
-          <div>Base Sepolia deposits are credited to Falcon account {falconId}. You need Base Sepolia ETH for gas.</div>
+          <div>{chainLabel} deposits are credited to Falcon account {falconId} as {falconSymbol}. You need {chainLabel} ETH for gas. {isEth ? 'Daily checkpoints + 6h safety window.' : '~75m checkpoints + 6h safety window.'}</div>
         </div>
       </details>
 

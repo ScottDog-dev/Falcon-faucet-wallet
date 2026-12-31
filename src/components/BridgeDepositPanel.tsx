@@ -227,6 +227,8 @@ interface Props {
 export type BridgeRouteId =
   | 'fusdc-sepolia'
   | 'feth-sepolia'
+  | 'fusdc-base'
+  | 'feth-base'
   | 'fbnb-bsc'
   | 'fbtc-btc'
   | 'fxrp-xrpl'
@@ -235,6 +237,8 @@ export type BridgeRouteId =
 const PUBLIC_BRIDGE_ROUTES: BridgeRouteId[] = [
   'fusdc-sepolia',
   'feth-sepolia',
+  'fusdc-base',
+  'feth-base',
   'fbtc-btc',
   'fxrp-xrpl',
 ]
@@ -247,6 +251,8 @@ type EvmPanel = 'bridge' | 'backup' | 'restore'
 const ROUTE_SUPPORTS_OUT: Record<BridgeRouteId, boolean> = {
   'fusdc-sepolia': true,
   'feth-sepolia': true,
+  'fusdc-base': true,
+  'feth-base': true,
   'fbnb-bsc': false,
   'fbtc-btc': true,
   'fxrp-xrpl': false,
@@ -255,9 +261,13 @@ const ROUTE_SUPPORTS_OUT: Record<BridgeRouteId, boolean> = {
 function routeInLabel(id: BridgeRouteId): string {
   switch (id) {
     case 'fusdc-sepolia':
-      return 'USDC → fUSDC'
+      return 'USDC (Ethereum) → fUSDC'
     case 'feth-sepolia':
-      return 'ETH → fETH'
+      return 'ETH (Ethereum) → fETH'
+    case 'fusdc-base':
+      return 'USDC (Base) → fUSDC.b'
+    case 'feth-base':
+      return 'ETH (Base) → fETH.b'
     case 'fbnb-bsc':
       return 'BNB → FBNB'
     case 'fbtc-btc':
@@ -270,9 +280,13 @@ function routeInLabel(id: BridgeRouteId): string {
 function routeOutLabel(id: BridgeRouteId): string {
   switch (id) {
     case 'fusdc-sepolia':
-      return 'fUSDC → USDC'
+      return 'fUSDC → USDC (Ethereum)'
     case 'feth-sepolia':
-      return 'fETH → ETH'
+      return 'fETH → ETH (Ethereum)'
+    case 'fusdc-base':
+      return 'fUSDC.b → USDC (Base)'
+    case 'feth-base':
+      return 'fETH.b → ETH (Base)'
     case 'fbnb-bsc':
       return 'FBNB → BNB'
     case 'fbtc-btc':
@@ -288,11 +302,6 @@ function routeOptionLabel(
   opts: { ready: boolean; walletReady: boolean; walletHint: string; baseSepolia?: boolean },
 ): string {
   let base = direction === 'deposit' ? routeInLabel(id) : routeOutLabel(id)
-  if (opts.baseSepolia && (id === 'fusdc-sepolia' || id === 'feth-sepolia')) {
-    const asset = id === 'fusdc-sepolia' ? 'USDC' : 'ETH'
-    const bridged = id === 'fusdc-sepolia' ? 'fUSDC' : 'fETH'
-    base = direction === 'deposit' ? asset + ' (Base) → ' + bridged : bridged + ' → ' + asset + ' (Base)'
-  }
   if (direction === 'withdraw' && !ROUTE_SUPPORTS_OUT[id]) {
     return `${base} (out soon)`
   }
@@ -378,6 +387,7 @@ export default function BridgeDepositPanel({
   const [fusdcError, setFusdcError] = useState<string | null>(null)
   const [hasFusdcTrustLine, setHasFusdcTrustLine] = useState(isPl2300)
   const [fethLive, setFethLive] = useState<number | null>(null)
+  const [baseFalconLive, setBaseFalconLive] = useState<{ eth: number; usdc: number }>({ eth: 0, usdc: 0 })
   const [hasFethTrustLine, setHasFethTrustLine] = useState(isPl2300)
   const [fbnbLive, setFbnbLive] = useState<number | null>(null)
   const [hasFbnbTrustLine, setHasFbnbTrustLine] = useState(false)
@@ -480,8 +490,10 @@ export default function BridgeDepositPanel({
     if (bridgeRoute === 'fbnb-bsc') setBridgeRoute('fusdc-sepolia')
   }, [bridgeRoute])
 
-  const isFethRoute = bridgeRoute === 'feth-sepolia'
-  const isBaseRoute = isPl2300 && (bridgeRoute === 'feth-sepolia' || bridgeRoute === 'fusdc-sepolia')
+  const isFethRoute = bridgeRoute === 'feth-sepolia' || bridgeRoute === 'feth-base'
+  const isEthPqRoute = isPl2300 && (bridgeRoute === 'feth-sepolia' || bridgeRoute === 'fusdc-sepolia')
+  const isBaseOnlyRoute = isPl2300 && (bridgeRoute === 'feth-base' || bridgeRoute === 'fusdc-base')
+  const isBaseRoute = isEthPqRoute || isBaseOnlyRoute
   const isFbnbRoute = bridgeRoute === 'fbnb-bsc'
   const isFbtcRoute = bridgeRoute === 'fbtc-btc'
   const isFxrpRoute = bridgeRoute === 'fxrp-xrpl'
@@ -624,6 +636,12 @@ export default function BridgeDepositPanel({
       } else if (bridgeCfg.feth?.token_issuer) {
         setHasFethTrustLine(false)
         setFethLive(0)
+      }
+      if (isPl2300) {
+        setBaseFalconLive({
+          eth: tokens.find((t) => t.currency === 'BASE_ETH')?.balance ?? 0,
+          usdc: tokens.find((t) => t.currency === 'BASE_USDC')?.balance ?? 0,
+        })
       }
       const fbnbTok =
         tokens.find(
@@ -2705,7 +2723,7 @@ const handleSpvCompleteClaim = async () => {
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-white tracking-tight">Bridge</h2>
           <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
-            {isFbtcRoute ? 'Trust-minimised (BitVM2 graph, 3-operator n-of-n) · Testnet4' : isBaseRoute ? 'Base Sepolia · Testnet' : 'Testnet'}
+            {isFbtcRoute ? 'Trust-minimised (BitVM2 graph, 3-operator n-of-n) · Testnet4' : isEthPqRoute ? 'Ethereum Sepolia · Testnet' : isBaseOnlyRoute ? 'Base Sepolia · Testnet' : 'Testnet'}
           </span>
         </div>
 
@@ -3330,10 +3348,34 @@ const handleSpvCompleteClaim = async () => {
                 {routeOptionLabel('feth-sepolia', direction, {
                   ready: fethReady,
                   baseSepolia: isPl2300,
-                              walletReady: hasEvm,
+                  walletReady: hasEvm,
                   walletHint: 'open Multi-chain ETH first',
                 })}
               </option>
+              {isPl2300 && (
+                <>
+                  <option
+                    value="fusdc-base"
+                    disabled={(direction === 'withdraw' && !baseReady) || !hasEvm || !baseReady}
+                  >
+                    {routeOptionLabel('fusdc-base', direction, {
+                      ready: baseReady,
+                      walletReady: hasEvm,
+                      walletHint: 'open Multi-chain ETH first',
+                    })}
+                  </option>
+                  <option
+                    value="feth-base"
+                    disabled={(direction === 'withdraw' && !baseReady) || !hasEvm || !baseReady}
+                  >
+                    {routeOptionLabel('feth-base', direction, {
+                      ready: baseReady,
+                      walletReady: hasEvm,
+                      walletHint: 'open Multi-chain ETH first',
+                    })}
+                  </option>
+                </>
+              )}
               <option
                 value="fbtc-btc"
                 disabled={direction === 'withdraw' && !ROUTE_SUPPORTS_OUT['fbtc-btc']}
@@ -3557,14 +3599,20 @@ const handleSpvCompleteClaim = async () => {
               key={bridgeRoute}
               wallet={wallet}
               asset={isFethRoute ? 'ETH' : 'USDC'}
+              chain={isEthPqRoute ? 'ethereum' : 'base'}
               direction={direction}
               networkKey={networkKey}
-              falconBalance={isFethRoute ? (fethLive ?? 0) : fusdcAvail}
+              falconBalance={
+                isBaseOnlyRoute
+                  ? (isFethRoute ? baseFalconLive.eth : baseFalconLive.usdc)
+                  : isFethRoute ? (fethLive ?? 0) : fusdcAvail
+              }
+              legacyFalconBalance={isBaseOnlyRoute ? (isFethRoute ? (fethLive ?? 0) : fusdcAvail) : undefined}
               falconLoading={fusdcLoading}
               falconError={fusdcError}
               onRefreshFalcon={() => { refreshFusdcBalance(); onFalconRefresh?.() }}
               onBusyChange={setBusy}
-              legacy={<>
+              legacy={isEthPqRoute ? <>
                 {isPl2300 && destLockCfg && wallet.evmEncrypted && (
                   <PendingWithdrawals
                     cfg={destLockCfg}
@@ -3598,7 +3646,7 @@ const handleSpvCompleteClaim = async () => {
                     }}
                   />
                 )}
-              </>}
+              </> : undefined}
             />
             ) : (<>
             {/* Route summary — only the selected asset */}

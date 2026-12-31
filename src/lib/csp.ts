@@ -29,7 +29,7 @@ function originOf(u: string | undefined): string | null {
 export function buildCsp(nonce: string, env: Env): string {
   const isProd = env.VERCEL_ENV === 'production'
   const connect = new Set<string>(["'self'"])
-  for (const u of ['https://sepolia.base.org', 'https://ethereum-sepolia-rpc.publicnode.com', 'https://1rpc.io', 'https://sepolia.drpc.org']) connect.add(u)
+  for (const u of ['https://sepolia.base.org', 'https://ethereum-sepolia-rpc.publicnode.com', 'https://1rpc.io', 'https://sepolia.drpc.org', 'https://api.coingecko.com']) connect.add(u)
 
   const arcade = new Set<string>(['https://falcon-arcade-lake.vercel.app'])
   if (!isProd) {

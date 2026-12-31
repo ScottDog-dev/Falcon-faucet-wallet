@@ -38,5 +38,15 @@
     "usdc_decimals": 6,
     "vault": "0xc58E92A263eA6F783e20A397a9Af6A34ec3D9687",
     "checkpoint_bridge": "0x37aC3B1e4563Df70FdeCAbB9BA4fD174378BAe03"
+  },
+  "eth_sepolia_pq": {
+    "chain_id": 11155111,
+    "chain_name": "Ethereum Sepolia",
+    "rpc_url": "https://ethereum-sepolia-rpc.publicnode.com",
+    "explorer_url": "https://sepolia.etherscan.io",
+    "usdc_token": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "usdc_decimals": 6,
+    "vault": "0xE08863C39202E6BAB89a90B052Dd49BF8346AFfD",
+    "checkpoint_bridge": "0x60f8E0162b431af2DD20DCDa26F2ecbb112BFe04"
   }
 }
