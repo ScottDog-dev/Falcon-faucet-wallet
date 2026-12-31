@@ -75,6 +75,13 @@ import {
   BTC_WITHDRAWALS_OFF_MESSAGE,
 } from '@/lib/btc-withdrawals'
 import {
+  BTC4_MIN_DEPOSIT_BTC,
+  BTC4_MIN_WITHDRAW_BTC,
+  parseBtc4WithdrawalsForAccount,
+  validateBtc4WithdrawAmount,
+  type Btc4WithdrawalItem,
+} from '@/lib/btc4-withdrawal-status'
+import {
   fetchSpvStatus,
   sendSpvDeposit,
   spvProveRedeem,
@@ -2428,6 +2435,26 @@ const handleSpvCompleteClaim = async () => {
   }, [falconId, undismissTn4Deposit])
 
   const [tn4OpCap, setTn4OpCap] = useState<{ maxSingleBtc: number; totalBtc: number; onlineCount: number } | null>(null)
+  const [tn4Withdrawals, setTn4Withdrawals] = useState<Btc4WithdrawalItem[]>([])
+
+  const refreshTn4Withdrawals = useCallback(async () => {
+    if (!falconId) return
+    try {
+      const r = await fetch('/api/scan/rails-pools', { cache: 'no-store' })
+      if (!r.ok) return
+      const j = await r.json()
+      setTn4Withdrawals(parseBtc4WithdrawalsForAccount(j, falconId))
+    } catch {
+      /* ignore transient status errors */
+    }
+  }, [falconId])
+
+  useEffect(() => {
+    if (!isFbtcRoute || direction !== 'withdraw' || !falconId) return
+    void refreshTn4Withdrawals()
+    const iv = setInterval(() => void refreshTn4Withdrawals(), 12000)
+    return () => clearInterval(iv)
+  }, [isFbtcRoute, direction, falconId, refreshTn4Withdrawals])
 
   useEffect(() => {
     if (!isFbtcRoute) return
@@ -2469,8 +2496,8 @@ const handleSpvCompleteClaim = async () => {
       return
     }
     const sendBtcAmt = parseFloat(amount)
-    if (!Number.isFinite(sendBtcAmt) || sendBtcAmt < 0.0005 || sendBtcAmt > 0.1) {
-      setError('Amount must be between 0.0005 and 0.1 BTC.')
+    if (!Number.isFinite(sendBtcAmt) || sendBtcAmt < BTC4_MIN_DEPOSIT_BTC || sendBtcAmt > 0.1) {
+      setError('Amount must be between 0.0001 and 0.1 BTC (10,000 sats minimum).')
       return
     }
     const curBtc = btcBal != null ? parseFloat(btcBal) : 0
@@ -2592,19 +2619,10 @@ const handleSpvCompleteClaim = async () => {
     setTn4Msg(null)
     const amt = parseFloat(withdrawAmount)
     const sats = Math.round(amt * 1e8)
-    if (!Number.isFinite(sats) || sats < 10_000) {
-      setError('Minimum withdrawal is 0.0001 fBTC (10,000 sats).')
-      return
-    }
     const avail = fbtcSpvLive ?? fbtcLive ?? 0
-    if (amt > avail) {
-      setError(`Insufficient fBTC balance (available ${avail.toFixed(8)} fBTC).`)
-      return
-    }
-    if (tn4OpCap && tn4OpCap.maxSingleBtc > 0 && amt > tn4OpCap.maxSingleBtc + 1e-12) {
-      setError(
-        `Amount exceeds largest single operator capacity (${tn4OpCap.maxSingleBtc.toFixed(8).replace(/\.?0+$/, '')} BTC). Click Max or split into smaller withdrawals.`,
-      )
+    const amtErr = validateBtc4WithdrawAmount(amt, avail, tn4OpCap?.maxSingleBtc)
+    if (amtErr) {
+      setError(amtErr)
       return
     }
     if (!/^tb1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{25,90}$/i.test(tn4WdTo.trim())) {
@@ -2633,9 +2651,10 @@ const handleSpvCompleteClaim = async () => {
       if (!subRes.ok || sub.error || sub.success === false) {
         throw new Error(sub.error || sub.message || `Submit HTTP ${subRes.status}`)
       }
-      setTn4Msg('Bridge out submitted.')
+      setTn4Msg('Bridge out submitted — tracking status below.')
       setWithdrawAmount('')
       refreshFusdcBalance()
+      void refreshTn4Withdrawals()
       onFalconRefresh?.()
     } catch (e: unknown) {
       setError(formatBridgeError(e, 'Withdrawal failed'))
@@ -3643,12 +3662,13 @@ const handleSpvCompleteClaim = async () => {
                       className="input-field"
                       disabled={tn4Busy !== null}
                     />
-                    <div className="flex justify-between text-xs text-slate-600">
+                    <div className="flex justify-between text-xs text-slate-500">
                       <span>
                         {(fbtcSpvLive ?? fbtcLive ?? 0) > 0
                           ? `Available ${fmt(fbtcSpvLive ?? fbtcLive ?? 0, 8)} fBTC`
                           : 'No fBTC balance'}
                       </span>
+                      <span>Min {BTC4_MIN_WITHDRAW_BTC} fBTC (10,000 sats)</span>
                       {(fbtcSpvLive ?? fbtcLive ?? 0) > 0 && (
                         <button
                           type="button"
@@ -3723,12 +3743,18 @@ const handleSpvCompleteClaim = async () => {
                     </div>
                   )}
 
+                  {withdrawAmtNum > 0 && withdrawAmtNum < BTC4_MIN_WITHDRAW_BTC && (
+                    <p className="text-xs text-amber-400">
+                      Minimum withdrawal is 0.0001 fBTC (10,000 sats).
+                    </p>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => void handleTn4BridgeOut()}
                     disabled={
                       tn4Busy !== null ||
-                      withdrawAmtNum < 0.0001 ||
+                      withdrawAmtNum < BTC4_MIN_WITHDRAW_BTC ||
                       withdrawAmtNum > (fbtcSpvLive ?? fbtcLive ?? 0) ||
                       !tn4WdTo.trim()
                     }
@@ -3742,6 +3768,57 @@ const handleSpvCompleteClaim = async () => {
                       'Bridge out'
                     )}
                   </button>
+
+                  <p className="text-[11px] text-slate-500">
+                    Any amount above 0.0001 fBTC is supported. If unpaid after ~48 hours, your fBTC refunds automatically.
+                  </p>
+
+                  {tn4Withdrawals.length > 0 && (
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-slate-300">Recent fBTC → BTC withdrawals</span>
+                        <button
+                          type="button"
+                          onClick={() => void refreshTn4Withdrawals()}
+                          className="text-[11px] text-slate-400 hover:text-slate-200"
+                        >
+                          Refresh
+                        </button>
+                      </div>
+                      <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                        {tn4Withdrawals.slice(0, 8).map((w) => (
+                          <div
+                            key={w.id}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-slate-950/60 px-2.5 py-1.5 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-mono text-slate-200">{w.amountBtc} BTC</div>
+                              {w.externalTo && (
+                                <div className="font-mono text-[10px] text-slate-500 truncate">
+                                  {w.externalTo}
+                                </div>
+                              )}
+                            </div>
+                            <span
+                              className={
+                                w.tone === 'emerald'
+                                  ? 'shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-300'
+                                  : w.tone === 'sky'
+                                    ? 'shrink-0 rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] text-sky-300'
+                                    : w.tone === 'rose'
+                                      ? 'shrink-0 rounded-full bg-rose-500/15 px-2 py-0.5 text-[11px] text-rose-300'
+                                      : w.tone === 'slate'
+                                        ? 'shrink-0 rounded-full bg-slate-700/60 px-2 py-0.5 text-[11px] text-slate-300'
+                                        : 'shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-300'
+                              }
+                            >
+                              {w.label}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
               </>
