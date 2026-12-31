@@ -77,7 +77,7 @@ describe('buildPlActivity extended tx kinds', () => {
       recentTxs: [
         { tx_id: 't1', height: 986_380, kind: 'lend_withdraw', market_id: 'lend-eth', shares: '410000000000000000', account: 'scott.reynolds.123' },
         { tx_id: 't2', height: 986_379, kind: 'lend_supply', market_id: 'lend-usdc', amount: '1800000000', account: 'scott.reynolds.123' },
-        { tx_id: 't3', height: 986_378, kind: 'add_liquidity', pool_id: 'eth-fpl', amt_a: '100000000000000000', amt_b: '5000', account: 'scott.reynolds.123' },
+        { tx_id: 't3', height: 986_378, kind: 'add_liquidity', pool_id: 'eth-fpl', amt_a: '5000', amt_b: '100000000000000000', account: 'scott.reynolds.123' },
         { tx_id: 't4', height: 986_377, kind: 'remove_liquidity', pool_id: 'usdc-fpl', lp_burn: '25000', account: 'scott.reynolds.123' },
         { tx_id: 't5', height: 986_376, kind: 'swap_route', token_in: 'USDC', token_out: 'FPL', amount_in: '250000000', account: 'scott.reynolds.123' },
         { tx_id: 't6', height: 986_375, kind: 'rail_withdraw', asset: 'BTC4', amount: '5000000', external_to: 'tb1qxyz', account: 'scott.reynolds.123' },
@@ -92,7 +92,8 @@ describe('buildPlActivity extended tx kinds', () => {
     expect(byId.t2.label).toBe('Supplied to lending')
     expect(byId.t2.amountLabel).toBe('−1,800 fUSDC')
     expect(byId.t3.label).toBe('Added liquidity')
-    expect(byId.t3.amountLabel).toBe('0.1 fETH + 5,000 FPL')
+    // Pools store FPL as asset_a, so amt_a is FPL even though the id reads eth-fpl.
+    expect(byId.t3.amountLabel).toBe('5,000 FPL + 0.1 fETH')
     expect(byId.t4.label).toBe('Removed liquidity')
     expect(byId.t4.amountLabel).toBe('25,000 LP')
     expect(byId.t5.label).toBe('Swapped fUSDC → FPL')
@@ -106,5 +107,41 @@ describe('buildPlActivity extended tx kinds', () => {
     expect(byId.t9.label).toBe('Chain transaction')
     expect(byId.t9.party).toBe('DeFi / protocol tx')
     expect(byId.t9.amountLabel).toBe('fee 2 FPL')
+  })
+})
+
+describe('add liquidity amounts follow the pool asset order', () => {
+  const pools = [
+    { id: 'usdc-fpl', asset_a: 'FPL', asset_b: 'USDC' },
+    { id: 'eth-fpl', asset_a: 'FPL', asset_b: 'ETH' },
+  ]
+  const liq = (pool_id: string, amt_a: string, amt_b: string) =>
+    buildPlActivity({
+      self: 'fm52qx42m', tip: 1_590_100, nowMs: NOW, fills: [], orders: [], pools,
+      recentTxs: [{ tx_id: 'liq', height: 1_590_036, kind: 'add_liquidity', pool_id, amt_a, amt_b, account: 'fm52qx42m' }],
+    })[0]
+
+  it('shows 16 FPL + 0.207031 fUSDC for usdc-fpl, not the swapped decimals', () => {
+    const row = liq('usdc-fpl', '16', '207031')
+    expect(row.amountLabel).toBe('16 FPL + 0.207031 fUSDC')
+    expect(row.amount).toBe('16')
+    expect(row.amountAsset).toBe('FPL')
+  })
+
+  it('uses the same order from the pool id when the live pool list is missing', () => {
+    const row = buildPlActivity({
+      self: 'fm52qx42m', tip: 1_590_100, nowMs: NOW, fills: [], orders: [],
+      recentTxs: [{ tx_id: 'liq', height: 1_590_036, kind: 'add_liquidity', pool_id: 'usdc-fpl', amt_a: '19', amt_b: '250000', account: 'fm52qx42m' }],
+    })[0]
+    expect(row.amountLabel).toBe('19 FPL + 0.25 fUSDC')
+  })
+
+  it('follows the live pool list when it disagrees with the fallback', () => {
+    const row = buildPlActivity({
+      self: 'fm52qx42m', tip: 1_590_100, nowMs: NOW, fills: [], orders: [],
+      pools: [{ id: 'usdc-fpl', asset_a: 'USDC', asset_b: 'FPL' }],
+      recentTxs: [{ tx_id: 'liq', height: 1_590_036, kind: 'add_liquidity', pool_id: 'usdc-fpl', amt_a: '207031', amt_b: '16', account: 'fm52qx42m' }],
+    })[0]
+    expect(row.amountLabel).toBe('0.207031 fUSDC + 16 FPL')
   })
 })
