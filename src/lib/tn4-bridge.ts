@@ -27,7 +27,9 @@ export type Tn4Deposit = {
   id: string
   account: string
   state: string
+  deposit_mode?: 'vault_any_amount' | 'legacy_ceremony' | string
   address: string
+  script_pubkey_hex?: string
   funding?: string | null
   funding_sats?: number | null
   deposit_txid?: string | null

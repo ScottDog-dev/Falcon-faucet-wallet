@@ -25,7 +25,7 @@ const PEG_IN_CONFIRMS_NEEDED = 6
 
 export type Tn4StatusInput = Pick<
   Tn4Deposit,
-  'state' | 'confirmations' | 'peg_in_confirm_txid' | 'deposit_txid' | 'funding' | 'address' | 'last_error'
+  'state' | 'deposit_mode' | 'confirmations' | 'peg_in_confirm_txid' | 'deposit_txid' | 'funding' | 'address' | 'last_error'
 > & {
   /** Optional extra flags some intake payloads may include. */
   broadcast?: unknown
@@ -103,7 +103,9 @@ export function tn4DepositStatusView(d: Tn4StatusInput): Tn4StatusView {
   let label: string
   switch (d.state) {
     case 'awaiting_funding':
-      label = 'Waiting for 1st Bitcoin confirmation'
+      label = d.deposit_mode === 'vault_any_amount'
+        ? 'Send any amount (≥ 0.0001 BTC) to this single-use vault address — no extra signing step'
+        : 'Waiting for 1st Bitcoin confirmation'
       break
     case 'funded':
       label = queued ? 'Queued — waiting for a signing slot' : 'Preparing deposit'
