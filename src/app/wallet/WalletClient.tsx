@@ -3582,7 +3582,7 @@ export default function WalletPage() {
                           maximumFractionDigits: 6,
                         })
                         if (fbnbTok && !fbnbTok.hasTrustLine) {
-                          detail = 'Not a public dest-lock product'
+                          detail = 'BNB is not a public bridge on Falcon testnet'
                         } else if (!fbnbTok) {
                           detail = asset.subtitle
                         }
@@ -4232,7 +4232,7 @@ export default function WalletPage() {
                       : receiveAssetId === 'base-usdc'
                         ? 'USDC on Base Sepolia. Same 0x address as your ETH. Only send Base Sepolia USDC here, then bridge it to fUSDC.'
                       : receiveAssetId === 'bnb'
-                        ? 'Same 0x as ETH. On BSC testnet this receives BNB. There is no public Falcon dest-lock for BNB.'
+                        ? 'Same 0x as ETH. On BSC testnet this receives BNB. There is no public Falcon bridge for BNB.'
                       : receiveAssetId === 'btc'
                         ? 'Native Bitcoin Testnet4 address (mempool.space/testnet4). Send Testnet4 BTC here to hold, send, or bridge to fBTC (BTC4 BitVM2).'
                       : receiveAssetId === 'xrp'

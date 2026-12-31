@@ -411,7 +411,7 @@ function FaucetPageInner({ initialWatcher }: { initialWatcher?: WatcherSnap | nu
           <div className="grid grid-cols-2 gap-3">
             {[
               { label: 'Tip', value: (status.tip ?? status.ledger)?.toLocaleString() ?? '—' },
-              { label: 'Network', value: status.networkId != null ? String(status.networkId) : '2300' },
+              { label: 'Network', value: 'Falcon testnet' },
               { label: 'Epoch', value: status.epoch != null ? `${status.epoch} / claim ${status.firstClaimEpoch ?? 1}` : '—' },
               { label: 'Mesh', value: status.online ? 'live' : 'offline' },
             ].map(({ label, value }) => (

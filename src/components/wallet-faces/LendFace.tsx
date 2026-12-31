@@ -634,7 +634,7 @@ export default function LendPage() {
         ) : (
           <>
             <p className="text-xs text-slate-500">
-              Lend is the F-USDC vault only. FETH and FBTC trade in FPL pools, not here. FBNB is not listed.
+              Supply fUSDC to lending on Falcon testnet from this screen. Lending is experimental.
             </p>
             <LendProtocolBanner data={data} />
 

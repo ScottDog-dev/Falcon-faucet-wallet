@@ -133,8 +133,8 @@ export default function MarketingHomePage() {
               Post-quantum signatures from genesis.
             </p>
             <p className="hero-status reveal-load" data-delay="500">
-              PQC testnet + wallet + faucet + explorer. AMM, lend, and dest-lock
-              bridge are experimental.
+              Try the wallet, faucet and explorer on Falcon testnet. Pools, lending and bridges
+              are experimental.
             </p>
             <div className="hero-actions reveal-load" data-delay="600">
               <Link href="/wallet" className="btn btn-primary">
@@ -219,8 +219,8 @@ export default function MarketingHomePage() {
               <p className="section-eyebrow">Falcon testnet</p>
               <h2 className="section-title">What you can try today</h2>
               <p className="section-intro">
-                Wallet, faucet, and explorer are live on this PQC testnet. AMM, lend, and dest-lock
-                are experimental — not a finished wallet + pools + lend + earn stack.
+                The wallet, faucet and explorer are live on Falcon testnet. Pools, lending and bridges
+                are experimental. Test tokens have no cash value.
               </p>
             </div>
             <div className="roof-grid">
@@ -228,7 +228,7 @@ export default function MarketingHomePage() {
                 { src: '/assets/images/platform/platform-wallet.jpg', title: 'Testnet wallet', href: '/wallet' },
                 {
                   src: '/assets/images/platform/platform-bridge.jpg',
-                  title: 'Testnet dest-lock',
+                  title: 'Testnet bridges',
                   href: '/wallet',
                   badge: 'Experimental',
                 },
@@ -289,7 +289,7 @@ export default function MarketingHomePage() {
                 n: '02',
                 title: 'Bridges',
                 badge: 'Testnet',
-                p1: 'ETH and USDC: the FalconQcBridge V3 bridge is live on Sepolia, with deposits and withdrawals proven on-chain (Groth16). BTC: bridge Bitcoin Testnet4 into fBTC and back out through a BitVM2 graph run by 3 operators (n-of-n). Every bridge is non-custodial.',
+                p1: 'ETH: bring Ethereum Sepolia ETH or Base Sepolia ETH into Falcon testnet from the wallet, and request a withdrawal back out. Ethereum withdrawals wait for the daily checkpoint. Base withdrawals wait for the next checkpoint and a 6 hour safety window. BTC: bridge Bitcoin Testnet4 into fBTC and back out through a BitVM2 graph run by 3 operators (n-of-n). Every bridge is non-custodial.',
                 p2: 'Testnet bridges: test tokens only, no cash value.',
                 img: '/assets/images/features/feature-bridge.jpg',
                 reverse: true,
@@ -307,7 +307,7 @@ export default function MarketingHomePage() {
                 n: '04',
                 title: 'Lending',
                 badge: 'Experimental',
-                p1: 'F-USDC vault only. FETH and FBTC are pool pairs with FPL, not lend assets.',
+                p1: 'Supply fUSDC to lending on Falcon testnet from the Lend screen.',
                 p2: 'Experimental. Not a production lending market.',
                 img: '/assets/images/features/feature-lending.jpg',
                 reverse: true,

@@ -1693,11 +1693,11 @@ export default function BridgeDepositPanel({
 
     if (isPl2300 && destLockCfg && !isFxrpRoute && !isFbnbRoute) {
       if (!destLockOutReady) {
-        setError('ETH/USDC dest-lock contract is not ready.')
+        setError('The ETH/USDC bridge contract is not ready.')
         return
       }
       if (!wallet.evmAddress || !wallet.evmEncrypted) {
-        setError('Open Multi-chain ETH first — dest-lock take pays that 0x address.')
+        setError('Open Multi-chain ETH first. The withdrawal pays that 0x address.')
         return
       }
       const isEth = isFethRoute
@@ -1764,7 +1764,7 @@ export default function BridgeDepositPanel({
           onFalconRefresh?.()
         }, 1500)
       } catch (e: unknown) {
-        setError(e instanceof Error ? e.message : 'Dest-lock bridge out failed')
+        setError(e instanceof Error ? e.message : 'Bridge withdrawal failed')
       } finally {
         setBusy(false)
         setStep(null)
@@ -2115,7 +2115,7 @@ const handleSpvCompleteClaim = async () => {
           : isPl2300 && (isFethRoute || (!isFbnbRoute && !isFxrpRoute))
             ? destLockInReady
               ? 'Open the Sepolia EVM wallet on Multi-chain first.'
-              : 'ETH/USDC dest-lock config missing live FalconQcBridge. Do not send yet.'
+              : 'ETH/USDC bridge config is missing the live bridge contract. Do not send yet.'
             : 'Open the Sepolia EVM wallet on Multi-chain first.',
       )
       return
@@ -2251,7 +2251,7 @@ const handleSpvCompleteClaim = async () => {
       let res: BridgeDepositResult
       if (isPl2300 && destLockCfg && (isFethRoute || (!isFbnbRoute && !isFxrpRoute && !isFbtcRoute))) {
         if (!destLockInReady) {
-          throw new Error('ETH/USDC dest-lock is not the live FalconQcBridge. Do not send yet.')
+          throw new Error('The ETH/USDC bridge is not the live bridge contract. Do not send yet.')
         }
         if (isFethRoute) {
           const d = await depositEthDestLock({
@@ -4253,8 +4253,8 @@ const handleSpvCompleteClaim = async () => {
                       : 'fBTC · shared-reserve redeem (any holder)'
                   : isPl2300
                     ? isFethRoute
-                      ? 'fETH burned · Sepolia ETH dest-locked to your 0x'
-                      : 'fUSDC burned · Sepolia USDC dest-locked to your 0x'
+                      ? 'fETH burned · Sepolia ETH sent to your 0x'
+                      : 'fUSDC burned · Sepolia USDC sent to your 0x'
                     : 'fUSDC · release usually under a few minutes'}
               </p>
             </div>
