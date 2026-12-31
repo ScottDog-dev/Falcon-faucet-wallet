@@ -278,9 +278,14 @@ function routeOutLabel(id: BridgeRouteId): string {
 function routeOptionLabel(
   id: BridgeRouteId,
   direction: BridgeDirection,
-  opts: { ready: boolean; walletReady: boolean; walletHint: string },
+  opts: { ready: boolean; walletReady: boolean; walletHint: string; baseSepolia?: boolean },
 ): string {
-  const base = direction === 'deposit' ? routeInLabel(id) : routeOutLabel(id)
+  let base = direction === 'deposit' ? routeInLabel(id) : routeOutLabel(id)
+  if (opts.baseSepolia && (id === 'fusdc-sepolia' || id === 'feth-sepolia')) {
+    const asset = id === 'fusdc-sepolia' ? 'USDC' : 'ETH'
+    const bridged = id === 'fusdc-sepolia' ? 'fUSDC' : 'fETH'
+    base = direction === 'deposit' ? asset + ' (Base) → ' + bridged : bridged + ' → ' + asset + ' (Base)'
+  }
   if (direction === 'withdraw' && !ROUTE_SUPPORTS_OUT[id]) {
     return `${base} (out soon)`
   }
@@ -3278,7 +3283,8 @@ const handleSpvCompleteClaim = async () => {
               >
                 {routeOptionLabel('fusdc-sepolia', direction, {
                   ready: bridgeReady,
-                  walletReady: hasEvm,
+                  baseSepolia: isPl2300,
+                              walletReady: hasEvm,
                   walletHint: 'open Multi-chain ETH first',
                 })}
               </option>
@@ -3292,7 +3298,8 @@ const handleSpvCompleteClaim = async () => {
               >
                 {routeOptionLabel('feth-sepolia', direction, {
                   ready: fethReady,
-                  walletReady: hasEvm,
+                  baseSepolia: isPl2300,
+                              walletReady: hasEvm,
                   walletHint: 'open Multi-chain ETH first',
                 })}
               </option>

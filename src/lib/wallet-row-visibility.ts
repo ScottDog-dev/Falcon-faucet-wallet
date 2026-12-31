@@ -7,17 +7,17 @@
 
 import type { FalconAssetId } from '@/lib/multi-chain-assets'
 
-export type MultiChainRowId = 'eth' | 'usdc' | 'btc' | 'bnb' | 'xrp'
+export type MultiChainRowId = 'eth' | 'usdc' | 'base-eth' | 'base-usdc' | 'btc' | 'bnb' | 'xrp'
 
 const FALCON_KEY = 'falcon-wallet-visible-falcon-v1'
 /** v2 adds classic XRP row */
 const MULTI_KEY = 'falcon-wallet-visible-multi-v2'
 
 export const FALCON_ROW_IDS: FalconAssetId[] = ['falcon', 'fusdc', 'feth', 'fbtc', 'fbnb']
-export const MULTI_ROW_IDS: MultiChainRowId[] = ['eth', 'usdc', 'btc', 'bnb', 'xrp']
+export const MULTI_ROW_IDS: MultiChainRowId[] = ['eth', 'usdc', 'base-eth', 'base-usdc', 'btc', 'bnb', 'xrp']
 /** Public product rows — FBNB/BNB is not a dest-lock corridor. */
 export const PUBLIC_FALCON_ROW_IDS: FalconAssetId[] = ['falcon', 'fusdc', 'feth', 'fbtc']
-export const PUBLIC_MULTI_ROW_IDS: MultiChainRowId[] = ['eth', 'usdc', 'btc', 'xrp']
+export const PUBLIC_MULTI_ROW_IDS: MultiChainRowId[] = ['eth', 'usdc', 'base-eth', 'base-usdc', 'btc', 'xrp']
 
 export const FALCON_ROW_LABELS: Record<FalconAssetId, string> = {
   falcon: 'FPL',
@@ -30,6 +30,8 @@ export const FALCON_ROW_LABELS: Record<FalconAssetId, string> = {
 export const MULTI_ROW_LABELS: Record<MultiChainRowId, string> = {
   eth: 'ETH',
   usdc: 'USDC',
+  'base-eth': 'ETH · Base',
+  'base-usdc': 'USDC · Base',
   btc: 'BTC',
   bnb: 'BNB',
   xrp: 'XRP',

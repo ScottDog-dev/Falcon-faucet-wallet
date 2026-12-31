@@ -12,6 +12,8 @@ export const TOKEN_CHIP: Record<string, string> = {
   fbnb: 'from-yellow-300 to-amber-500 text-slate-950',
   eth: 'from-violet-400 to-indigo-600 text-white',
   usdc: 'from-sky-400 to-blue-600 text-white',
+  'base-eth': 'from-violet-400 to-indigo-600 text-white',
+  'base-usdc': 'from-sky-400 to-blue-600 text-white',
   btc: 'from-orange-400 to-amber-600 text-slate-950',
   bnb: 'from-yellow-300 to-amber-500 text-slate-950',
   xrp: 'from-indigo-400 to-violet-600 text-white',
@@ -30,6 +32,8 @@ export function shortTokenLabel(id: string): string {
     fbnb: 'B',
     eth: 'E',
     usdc: 'U',
+    'base-eth': 'E',
+    'base-usdc': 'U',
     btc: '₿',
     bnb: 'B',
     xrp: 'X',
@@ -77,10 +81,14 @@ export function multiRowBalance(
     btc: number | null
     bnb: number | null
     xrp?: number | null
+    baseEth?: number | null
+    baseUsdc?: number | null
   },
 ): number | null {
   if (id === 'eth') return vals.eth
   if (id === 'usdc') return vals.usdc
+  if (id === 'base-eth') return vals.baseEth ?? null
+  if (id === 'base-usdc') return vals.baseUsdc ?? null
   if (id === 'btc') return vals.btc
   if (id === 'xrp') return vals.xrp ?? null
   return vals.bnb

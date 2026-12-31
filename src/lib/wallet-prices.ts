@@ -44,19 +44,23 @@ export function multiChainUsdTotal(
     btc: number | null
     bnb: number | null
     xrp?: number | null
+    baseEth?: number | null
+    baseUsdc?: number | null
   },
   prices: SpotPrices,
 ): number | null {
   const parts: number[] = []
   if (bals.usdc != null) parts.push(bals.usdc * prices.usdc)
   if (bals.eth != null && prices.eth > 0) parts.push(bals.eth * prices.eth)
+  if (bals.baseUsdc != null) parts.push(bals.baseUsdc * prices.usdc)
+  if (bals.baseEth != null && prices.eth > 0) parts.push(bals.baseEth * prices.eth)
   if (bals.btc != null && prices.btc > 0) parts.push(bals.btc * prices.btc)
   if (bals.bnb != null && prices.bnb > 0) parts.push(bals.bnb * prices.bnb)
   if (bals.xrp != null && prices.xrp > 0) parts.push(bals.xrp * prices.xrp)
   if (parts.length === 0) return null
   // If we only have USDC known, still show that
   if (prices.eth <= 0 && prices.btc <= 0 && prices.bnb <= 0 && prices.xrp <= 0) {
-    return bals.usdc
+    return bals.usdc == null && bals.baseUsdc == null ? null : (bals.usdc ?? 0) + (bals.baseUsdc ?? 0)
   }
   return parts.reduce((a, b) => a + b, 0)
 }

@@ -400,7 +400,7 @@ export function BaseBridgeForm({
         <>
           <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-sm font-semibold text-emerald-300">{asset} → {falconSymbol}</div>
+              <div className="text-sm font-semibold text-emerald-300">{asset} (Base) → {falconSymbol}</div>
               <button
                 type="button"
                 onClick={() => { void refreshBalances(); onRefreshFalcon(); void refreshStatus() }}
@@ -468,7 +468,7 @@ export function BaseBridgeForm({
         <>
           <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-sm font-semibold text-amber-300">{falconSymbol} → {asset}</div>
+              <div className="text-sm font-semibold text-amber-300">{falconSymbol} → {asset} (Base)</div>
               <button
                 type="button"
                 onClick={() => { onRefreshFalcon(); void loadClaims(); void refreshStatus() }}
