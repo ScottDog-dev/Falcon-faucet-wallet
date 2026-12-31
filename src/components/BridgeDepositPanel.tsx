@@ -2861,14 +2861,26 @@ const handleSpvCompleteClaim = async () => {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <div className="text-sm font-semibold text-white">
-                            BTC → FBTC
-                            {d.funding_sats ? ` · ${(d.funding_sats / 1e8).toFixed(4)} BTC` : ''}
+                          <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-white">
+                            <span>
+                              BTC → FBTC
+                              {d.funding_sats ? ` · ${(d.funding_sats / 1e8).toFixed(8).replace(/\.?0+$/, '')} BTC` : ''}
+                            </span>
+                            {d.deposit_mode === 'vault_any_amount' && (
+                              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                Any-amount vault
+                              </span>
+                            )}
                           </div>
                           <p className="text-xs text-slate-500 mt-0.5">
                             Testnet4 deposit · started {new Date(d.created * 1000).toLocaleTimeString()}
                           </p>
-                          <p className="text-xs text-slate-500 mt-0.5">{status.label}</p>
+                          <p className="text-xs text-slate-400 mt-0.5">{status.label}</p>
+                          {d.deposit_mode === 'vault_any_amount' && d.address && (
+                            <p className="text-[11px] font-mono text-brand-300/90 break-all mt-1 select-all">
+                              {d.address}
+                            </p>
+                          )}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           {status.showConfirmButton && (
