@@ -312,6 +312,7 @@ const DROPS_PER_QXRP = 1_000_000
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function shortAddr(addr: string): string {
+  if (addr.length <= 15) return addr
   return `${addr.slice(0, 8)}…${addr.slice(-6)}`
 }
 

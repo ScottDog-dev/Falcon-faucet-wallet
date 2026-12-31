@@ -11,6 +11,7 @@
  * proof, claim-tree path), fetched by note ID or pasted as JSON.
  */
 import { Contract, JsonRpcProvider, Wallet, formatEther, formatUnits, parseEther, parseUnits } from 'ethers'
+import { prepareUsdcDeposit } from '@/lib/bridge-usdc-approval'
 import { dest20FromAccount } from '@/lib/pl-dest-lock'
 import bridgeManifest from '../../public/config/pl-2300-bridge.json'
 
@@ -418,8 +419,16 @@ export async function depositBase(opts: {
       const arc = await atx.wait(1)
       if (!arc || arc.status !== 1) throw new Error('USDC approval failed')
     }
-    opts.onStep?.('Sending USDC deposit on Base Sepolia…')
-    tx = await vault.depositUsdc(dest20, amount)
+    const chainLabel = opts.cfg.chain_id === 11155111 ? 'Ethereum Sepolia' : 'Base Sepolia'
+    const gasLimit = await prepareUsdcDeposit({
+      amount,
+      readAllowance: async () => BigInt(await usdc.allowance(signer.address, opts.cfg.vault)),
+      estimateDeposit: async () => BigInt(await vault.depositUsdc.estimateGas(dest20, amount)),
+      onWait: () => opts.onStep?.('Waiting for USDC approval on ' + chainLabel + '…'),
+    })
+    opts.onStep?.('Sending USDC deposit on ' + chainLabel + '…')
+    // Use the simulated gas limit so sending does not repeat the estimate against a lagging RPC.
+    tx = await vault.depositUsdc(dest20, amount, { gasLimit: gasLimit + gasLimit / 5n + 10_000n })
   }
   opts.onStep?.('Waiting for Base Sepolia confirmation…')
   const rc = await tx.wait(1)
