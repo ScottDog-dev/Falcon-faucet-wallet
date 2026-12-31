@@ -417,14 +417,18 @@ export function parseClaimBundle(text: string): BaseClaimBundle {
 export async function fetchBaseClaims(
   account: string,
   chain: 'base' | 'ethereum' = 'base',
-): Promise<{ configured: boolean; claims: BaseClaimSummary[] }> {
+): Promise<{ configured: boolean; claims: BaseClaimSummary[]; separateActive?: boolean }> {
   const qs = new URLSearchParams({ account })
   if (chain === 'ethereum') qs.set('chain', 'ethereum')
   const res = await fetch('/api/bridge/base-proof?' + qs.toString(), { cache: 'no-store' })
   if (res.status === 503) return { configured: false, claims: [] }
-  const j = (await res.json()) as { claims?: BaseClaimSummary[]; error?: string }
+  const j = (await res.json()) as { claims?: BaseClaimSummary[]; error?: string; separate_evm_active?: boolean }
   if (!res.ok) throw new Error(j.error || 'Could not load withdrawals')
-  return { configured: true, claims: Array.isArray(j.claims) ? j.claims : [] }
+  return {
+    configured: true,
+    claims: Array.isArray(j.claims) ? j.claims : [],
+    separateActive: j.separate_evm_active === true,
+  }
 }
 
 /** Fetch a Base or Ethereum PQ withdrawal proof bundle by 32-byte noteId from /api/bridge/base-proof. */

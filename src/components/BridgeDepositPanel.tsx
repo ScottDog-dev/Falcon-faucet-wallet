@@ -387,6 +387,7 @@ export default function BridgeDepositPanel({
   const [fusdcError, setFusdcError] = useState<string | null>(null)
   const [hasFusdcTrustLine, setHasFusdcTrustLine] = useState(isPl2300)
   const [fethLive, setFethLive] = useState<number | null>(null)
+  const [baseFalconLive, setBaseFalconLive] = useState<{ eth: number; usdc: number }>({ eth: 0, usdc: 0 })
   const [hasFethTrustLine, setHasFethTrustLine] = useState(isPl2300)
   const [fbnbLive, setFbnbLive] = useState<number | null>(null)
   const [hasFbnbTrustLine, setHasFbnbTrustLine] = useState(false)
@@ -635,6 +636,12 @@ export default function BridgeDepositPanel({
       } else if (bridgeCfg.feth?.token_issuer) {
         setHasFethTrustLine(false)
         setFethLive(0)
+      }
+      if (isPl2300) {
+        setBaseFalconLive({
+          eth: tokens.find((t) => t.currency === 'BASE_ETH')?.balance ?? 0,
+          usdc: tokens.find((t) => t.currency === 'BASE_USDC')?.balance ?? 0,
+        })
       }
       const fbnbTok =
         tokens.find(
@@ -3595,12 +3602,17 @@ const handleSpvCompleteClaim = async () => {
               chain={isEthPqRoute ? 'ethereum' : 'base'}
               direction={direction}
               networkKey={networkKey}
-              falconBalance={isFethRoute ? (fethLive ?? 0) : fusdcAvail}
+              falconBalance={
+                isBaseOnlyRoute
+                  ? (isFethRoute ? baseFalconLive.eth : baseFalconLive.usdc)
+                  : isFethRoute ? (fethLive ?? 0) : fusdcAvail
+              }
+              legacyFalconBalance={isBaseOnlyRoute ? (isFethRoute ? (fethLive ?? 0) : fusdcAvail) : undefined}
               falconLoading={fusdcLoading}
               falconError={fusdcError}
               onRefreshFalcon={() => { refreshFusdcBalance(); onFalconRefresh?.() }}
               onBusyChange={setBusy}
-              legacy={<>
+              legacy={isEthPqRoute ? <>
                 {isPl2300 && destLockCfg && wallet.evmEncrypted && (
                   <PendingWithdrawals
                     cfg={destLockCfg}
@@ -3634,7 +3646,7 @@ const handleSpvCompleteClaim = async () => {
                     }}
                   />
                 )}
-              </>}
+              </> : undefined}
             />
             ) : (<>
             {/* Route summary — only the selected asset */}

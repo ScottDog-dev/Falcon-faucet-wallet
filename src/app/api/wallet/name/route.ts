@@ -173,6 +173,13 @@ export async function GET(req: NextRequest) {
     }
 
     if (addressQ) {
+      // On Falcon testnet the account identifier itself is the chosen name.
+      if (cfg.networkId === 2300 && !ADDRESS_RE.test(addressQ) && !isClassicAddress(addressQ)) {
+        const plName = normalizePlName(addressQ);
+        if (plName) {
+          return NextResponse.json({ address: addressQ, name: plName, status: null, network: networkKey });
+        }
+      }
       if (!ADDRESS_RE.test(addressQ) && !isClassicAddress(addressQ)) {
         return NextResponse.json({ error: 'Invalid address' }, { status: 400 })
       }

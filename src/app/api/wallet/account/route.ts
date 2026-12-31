@@ -57,6 +57,14 @@ function plAssets(
   if (usdc) {
     tokens.push({ symbol: 'fUSDC', currency: 'USDC', issuer: '', balance: usdc / 1e6, hasTrustLine: true })
   }
+  const baseEth = sats('BASE_ETH')
+  const baseUsdc = sats('BASE_USDC')
+  if (baseEth) {
+    tokens.push({ symbol: 'fETH.b', currency: 'BASE_ETH', issuer: '', balance: baseEth / 1e18, hasTrustLine: true })
+  }
+  if (baseUsdc) {
+    tokens.push({ symbol: 'fUSDC.b', currency: 'BASE_USDC', issuer: '', balance: baseUsdc / 1e6, hasTrustLine: true })
+  }
   if (bnb) {
     tokens.push({ symbol: 'FBNB', currency: 'BNB', issuer: '', balance: bnb / 1e18, hasTrustLine: true })
   }
