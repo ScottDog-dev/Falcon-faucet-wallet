@@ -52,4 +52,22 @@ describe('btc4-withdrawal-status', () => {
     expect(rows[2].noteId).toBe('n1')
     expect(rows[2].label).toBe('Pending')
   })
+  it('reads the live rails-pools withdrawals object', () => {
+    const payload = {
+      rails: [{
+        asset: 'BTC4',
+        withdrawals: {
+          open: 1,
+          list: [
+            { id: 'out:a1', kind: 'bridge_out', asset: 'BTC4', account: 'tester', amount: '23457', external: 'tb1qabc', status: 'awaiting_pegout' },
+            { id: 'out:a2', kind: 'bridge_out', asset: 'BTC4', account: 'other', amount: '31113', external: 'tb1qxyz', status: 'paid_optimistic' },
+          ],
+        },
+      }],
+    }
+    const rows = parseBtc4WithdrawalsForAccount(payload, 'tester')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ noteId: 'a1', amountSats: 23457, label: 'Pending' })
+  })
+
 })
