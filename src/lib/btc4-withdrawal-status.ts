@@ -91,14 +91,20 @@ export function parseBtc4WithdrawalsForAccount(
     if (!r || typeof r !== 'object') return false
     const asset = String((r as { asset?: unknown }).asset || '').toUpperCase()
     return asset === 'BTC4' || asset === 'BTC'
-  }) as { withdrawals?: unknown[]; transfers?: unknown[] } | undefined
+  }) as { withdrawals?: unknown; transfers?: unknown[] } | undefined
   if (!btcRail) return []
 
-  const rows = Array.isArray(btcRail.withdrawals)
+  // The live /api/scan/rails-pools feed returns withdrawals as { open, list }.
+  const nested = btcRail.withdrawals && typeof btcRail.withdrawals === 'object' && !Array.isArray(btcRail.withdrawals)
+    ? (btcRail.withdrawals as { list?: unknown }).list
+    : undefined
+  const rows: unknown[] = Array.isArray(btcRail.withdrawals)
     ? btcRail.withdrawals
-    : Array.isArray(btcRail.transfers)
-      ? btcRail.transfers
-      : []
+    : Array.isArray(nested)
+      ? nested
+      : Array.isArray(btcRail.transfers)
+        ? btcRail.transfers
+        : []
 
   const out: Btc4WithdrawalItem[] = []
   for (const row of rows) {
