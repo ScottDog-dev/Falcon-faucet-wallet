@@ -34,6 +34,14 @@ import {
   type CheckpointStatus,
 } from '@/lib/base-bridge'
 
+import {
+  cachedClaimTx,
+  checkClaimsPaid,
+  claimKey,
+  findClaimTransactions,
+  rememberClaimTx,
+} from '@/lib/bridge-claim-status'
+
 type Asset = 'ETH' | 'USDC'
 interface PendingBurn {
   rawJson: string
@@ -121,6 +129,7 @@ export function BaseBridgeForm({
   const [amount, setAmount] = useState('')
   const [withdrawAmount, setWithdrawAmount] = useState('')
   const [claims, setClaims] = useState<BaseClaimSummary[]>([])
+  const [paymentStates, setPaymentStates] = useState<Record<string, { paid: boolean | null; tx?: string }>>({})
   const [noteLookup, setNoteLookup] = useState('')
   const [fetchingProof, setFetchingProof] = useState(false)
   const [bundleText, setBundleText] = useState('')
@@ -207,6 +216,45 @@ export function BaseBridgeForm({
   useEffect(() => {
     void refreshBalances()
   }, [refreshBalances])
+
+  useEffect(() => {
+    if (direction !== 'withdraw' || !baseVaultReady(cfg) || claims.length === 0) return
+    let cancelled = false
+    const current = cfg
+    void (async () => {
+      const states = await checkClaimsPaid(current, claims)
+      if (cancelled) return
+      setPaymentStates((prev) => {
+        const next = { ...prev }
+        for (const c of claims) {
+          const key = claimKey(current, c.noteId)
+          // A temporary RPC failure must not turn a confirmed payment back into an unpaid one.
+          const paid = prev[key]?.paid === true ? true : states[key] ?? null
+          next[key] = { paid, tx: paid ? cachedClaimTx(current, c.noteId) : undefined }
+        }
+        return next
+      })
+      const paidClaims = claims.filter((c) => states[claimKey(current, c.noteId)] === true)
+      if (!paidClaims.length) return
+      await findClaimTransactions(current, paidClaims).catch(() => {})
+      if (cancelled) return
+      setPaymentStates((prev) => {
+        const next = { ...prev }
+        for (const c of paidClaims) {
+          const key = claimKey(current, c.noteId)
+          next[key] = { paid: true, tx: cachedClaimTx(current, c.noteId) }
+        }
+        return next
+      })
+    })()
+    return () => { cancelled = true }
+    // Config is refreshed periodically; only restart when its network changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claims, direction, cfg.chain_id, cfg.rpc_url, cfg.vault])
+
+  function paymentFor(note: string) {
+    return paymentStates[claimKey(cfg, note)]
+  }
 
   const falconCurrency = isEth || legacyBase ? asset : asset === 'ETH' ? 'BASE_ETH' : 'BASE_USDC'
   const refreshFalconRef = useRef(onRefreshFalcon)
@@ -534,10 +582,20 @@ export function BaseBridgeForm({
     await run('Claim failed', async () => {
       const b = parseClaimBundle(bundleText)
       if (b.isUsdc !== (asset === 'USDC')) throw new Error('This proof is for a different asset')
+      const current = cfg
+      const checked = await checkClaimsPaid(current, [{ noteId: b.noteId, isRefund: b.isRefund === true, dest: b.dest }])
+      const keyId = claimKey(current, b.noteId)
+      if (checked[keyId] === true || paymentFor(b.noteId)?.paid === true) {
+        setPaymentStates((prev) => ({ ...prev, [keyId]: { paid: true, tx: cachedClaimTx(current, b.noteId) } }))
+        void loadClaims()
+        throw new Error('This withdrawal has already been paid')
+      }
       setStep('Waiting for passkey…')
       const key = await evmKey()
       // claimBaseWithdrawal resolves the checkpoint index on Base; the API proof's cpIndex is not used.
       const r = await claimBaseWithdrawal({ cfg, evmPrivateKey: key, bundle: b, onStep: setStep })
+      rememberClaimTx(current, b.noteId, r.txHash)
+      setPaymentStates((prev) => ({ ...prev, [keyId]: { paid: true, tx: r.txHash } }))
       setDone({ text: 'Withdrawal paid on ' + chainLabel + '.', tx: r.txHash })
       setBundleText('')
       setNoteLookup('')
@@ -719,23 +777,44 @@ export function BaseBridgeForm({
                       </div>
                       <div className="text-slate-500 font-mono truncate">{c.noteId.slice(0, 18)}…</div>
                     </div>
-                    <button
-                      type="button"
-                      disabled={!c.ready || fetchingProof || busy}
-                      onClick={() => {
-                        setNoteLookup(norm(c.noteId))
-                        setFetchingProof(true)
-                        setError(null)
-                        setBundleText('')
-                        void fetchBaseProofBundle(c.noteId, { ...(c.checkpointEpoch ? { epoch: c.checkpointEpoch } : {}), chain })
-                          .then((b) => setBundleText(JSON.stringify(b, null, 2)))
-                          .catch((e) => setError(message(e, 'Could not fetch proof bundle')))
-                          .finally(() => setFetchingProof(false))
-                      }}
-                      className="shrink-0 rounded-md bg-slate-800 px-2 py-1 text-[11px] text-brand-400 hover:bg-slate-700 disabled:opacity-40"
-                    >
-                      {c.ready ? 'Fetch proof' : 'Awaiting checkpoint'}
-                    </button>
+                    {paymentFor(c.noteId)?.paid ? (
+                      <div className="shrink-0 text-right text-emerald-300" data-testid="base-claim-paid">
+                        <div className="font-medium">{c.isRefund ? 'Refunded' : 'Paid'}</div>
+                        {paymentFor(c.noteId)?.tx && (
+                          <a
+                            className="underline"
+                            href={cfg.explorer_url + '/tx/' + paymentFor(c.noteId)?.tx}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            View claim transaction
+                          </a>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="shrink-0 text-right">
+                      <button
+                        type="button"
+                        disabled={!c.ready || fetchingProof || busy || !paymentFor(c.noteId)}
+                        onClick={() => {
+                          setNoteLookup(norm(c.noteId))
+                          setFetchingProof(true)
+                          setError(null)
+                          setBundleText('')
+                          void fetchBaseProofBundle(c.noteId, { ...(c.checkpointEpoch ? { epoch: c.checkpointEpoch } : {}), chain })
+                            .then((b) => setBundleText(JSON.stringify(b, null, 2)))
+                            .catch((e) => setError(message(e, 'Could not fetch proof bundle')))
+                            .finally(() => setFetchingProof(false))
+                        }}
+                        className="shrink-0 rounded-md bg-slate-800 px-2 py-1 text-[11px] text-brand-400 hover:bg-slate-700 disabled:opacity-40"
+                      >
+                        {!paymentFor(c.noteId) ? 'Checking…' : c.ready ? 'Fetch proof' : 'Awaiting checkpoint'}
+                      </button>
+                        {paymentFor(c.noteId)?.paid === null && (
+                          <div className="mt-1 text-amber-400">Payment status unavailable</div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -778,7 +857,12 @@ export function BaseBridgeForm({
                 ) : !claimCheck ? (
                   <p className="text-slate-500">Checking on {chainLabel}…</p>
                 ) : claimCheck.paid ? (
-                  <p>This withdrawal has already been paid.</p>
+                  <p>
+                    This withdrawal has already been paid.{' '}
+                    {cachedClaimTx(cfg, bundle.noteId) && (
+                      <a className="underline" href={cfg.explorer_url + '/tx/' + cachedClaimTx(cfg, bundle.noteId)} target="_blank" rel="noopener noreferrer">View claim transaction</a>
+                    )}
+                  </p>
                 ) : claimCheck.frozen ? (
                   <p className="text-amber-400">This checkpoint is frozen after a challenge. Withdrawals against it are blocked.</p>
                 ) : claimCheck.finalized ? (
@@ -798,11 +882,12 @@ export function BaseBridgeForm({
               onClick={() => void onClaim()}
               disabled={
                 busy || fetchingProof || !ready || !hasEvm || !bundle ||
+                Boolean(bundle && paymentFor(bundle.noteId)?.paid) ||
                 (!!claimCheck && (claimCheck.paid || claimCheck.frozen || !claimCheck.finalized))
               }
               className="btn-primary w-full disabled:opacity-40"
             >
-              {busy ? step ?? 'Working…' : 'Claim withdrawal on ' + chainLabel}
+              {busy ? step ?? 'Working…' : bundle && (paymentFor(bundle.noteId)?.paid || claimCheck?.paid) ? 'Paid' : 'Claim withdrawal on ' + chainLabel}
             </button>
           </div>
         </>
