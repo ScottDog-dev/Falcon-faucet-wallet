@@ -829,7 +829,7 @@ export function BaseBridgeForm({
               {cfg.checkpoint_bridge}
             </a>
           </div>
-          <div>{chainLabel} deposits are credited to Falcon account {falconId} as {falconSymbol}. You need {chainLabel} ETH for gas. {isEth ? 'Daily checkpoints + 6h safety window.' : '~75m checkpoints + 6h safety window.'}</div>
+          <div>{chainLabel} deposits are credited to Falcon account {falconId} as {falconSymbol}. You need {chainLabel} ETH for gas. {isEth ? 'Daily checkpoints + 6h safety window.' : 'Base deposits usually credit within a few minutes. Withdrawals wait for the next ~75m checkpoint plus a 6h safety window.'}</div>
         </div>
       </details>
 
