@@ -3497,7 +3497,7 @@ export default function WalletPage() {
                     <p className="text-[11px] text-slate-500 leading-relaxed">
                       <strong className="text-slate-400">Native</strong> wallets on each chain.{' '}
                                   {network.networkId === 2300
-                                    ? 'Bridge ETH and USDC from Ethereum Sepolia (daily checkpoints) or Base Sepolia (~75m checkpoints + 6h safety window).'
+                                    ? 'Bridge ETH and USDC from Ethereum Sepolia (daily checkpoints) or Base Sepolia. Base deposits usually credit within a few minutes. Withdrawals wait for the next ~75m checkpoint plus a 6h safety window.'
                                     : 'USDC has its own row (Ethereum).'}{' '}
                                   Bridge into Falcon for F-assets — those show under{' '}
                       <strong className="text-slate-400">Falcon Wallet</strong>.
