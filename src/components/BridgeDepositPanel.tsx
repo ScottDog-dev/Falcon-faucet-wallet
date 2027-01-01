@@ -2668,10 +2668,14 @@ const handleSpvCompleteClaim = async () => {
         externalTo: tn4WdTo.trim(),
         falconSecret,
       })
+      // Send the exact signed JSON so body.amount stays a JSON number. Posting the
+      // parsed tx object sends body.amount as the string "23457", which the node
+      // rejects with: invalid type: string "23457", expected u64.
+      if (!tx.rawJson) throw new Error('Withdrawal signing did not return the exact transaction JSON')
       const subRes = await fetch('/api/wallet/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tx, network: networkKey }),
+        body: JSON.stringify({ tx_json: tx.rawJson, network: networkKey }),
       })
       const sub = (await subRes.json().catch(() => ({}))) as { success?: boolean; hash?: string; error?: string; message?: string }
       if (!subRes.ok || sub.error || sub.success === false) {
