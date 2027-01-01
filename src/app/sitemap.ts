@@ -2,25 +2,20 @@
 import type { MetadataRoute } from 'next'
 import { SITE_URL } from '@/lib/seo'
 
+/** Public marketing and docs only. Wallet, claim, API, and admin routes stay off this list. */
 const ROUTES: [string, number][] = [
   ['/', 1],
   ['/whitepaper', 0.9],
   ['/validator', 0.9],
   ['/airdrop', 0.9],
   ['/faucet', 0.8],
-  ['/wallet', 0.8],
   ['/scan', 0.8],
   ['/scan/methodology', 0.7],
   ['/scan/map', 0.6],
   ['/first-35', 0.7],
   ['/validator/apply', 0.6],
   ['/arcade', 0.6],
-  ['/swap', 0.6],
-  ['/pool', 0.6],
-  ['/lend', 0.6],
   ['/community', 0.6],
-  ['/rewards', 0.4],
-  ['/vault', 0.4],
   ['/community/faq', 0.8],
   ['/terms', 0.3],
   ['/terms-of-use', 0.3],

@@ -136,6 +136,11 @@
 }
 .sf-swipe-hint::before { content: ''; position: absolute; left: -5px; bottom: 12px; border: 5px solid transparent; border-left: 0; border-right-color: var(--sf-accent); }
 .sf-swipe-hint-arrows { font-size: 10px; line-height: 0.55; text-align: center; animation: sf-hint-arrows 1.2s ease-in-out infinite; }
+.sf-gesture-scroll { display: none; }
+@media (pointer: fine) {
+  .sf-gesture-swipe { display: none; }
+  .sf-gesture-scroll { display: inline; }
+}
 @keyframes sf-hint-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
 @keyframes sf-hint-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes sf-hint-arrows { 0% { opacity: 0.3; transform: translateY(3px); } 50% { opacity: 1; } 100% { opacity: 0.3; transform: translateY(-3px); } }
