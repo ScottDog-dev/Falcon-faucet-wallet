@@ -1,7 +1,7 @@
 // Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
-import { pageMeta } from '@/lib/seo'
+import { privatePageMeta } from '@/lib/seo'
 
-export const metadata = pageMeta(
+export const metadata = privatePageMeta(
   '/rewards',
   'Claim rewards',
   'Claim Falcon PL testnet rewards to your wallet.',

@@ -1,8 +1,8 @@
 // Copyright (c) 2025-2026 Scott Thomas Reynolds. All rights reserved. See LICENSE.
 import SrOnlyH1 from '@/components/SrOnlyH1'
-import { pageMeta } from '@/lib/seo'
+import { privatePageMeta } from '@/lib/seo'
 
-export const metadata = pageMeta(
+export const metadata = privatePageMeta(
   '/pool',
   'Liquidity pools',
   'Provide liquidity to Falcon PL testnet AMM pools and track your positions. Experimental; test tokens have no cash value.',

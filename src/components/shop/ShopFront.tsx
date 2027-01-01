@@ -21,12 +21,11 @@ const LEVEL_SHORT = ['Category', 'Style', 'Colour'] as const;
 const HINT_KEY = 'bt-shop-swipe-learnt';
 
 function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
-  );
+  const [reduced, setReduced] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const on = () => setReduced(mq.matches);
+    on();
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
@@ -79,10 +78,15 @@ function CrossfadeImage({ src, alt, reduced }: { src: string; alt: string; reduc
   );
 }
 
-export default function ShopFront({ theme }: { theme: ShopTheme }) {
+export default function ShopFront({
+  theme,
+  initialCatalogue = null,
+}: {
+  theme: ShopTheme;
+  initialCatalogue?: ShopCatalogue | null;
+}) {
   const reduced = usePrefersReducedMotion();
-  const [finePointer] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: fine)').matches);
-  const [catalogue, setCatalogue] = useState<ShopCatalogue | null>(null);
+  const [catalogue, setCatalogue] = useState<ShopCatalogue | null>(initialCatalogue);
   const [level, setLevel] = useState<Level>(0);
   const [dir, setDir] = useState<'down' | 'up'>('down');
   const [catIdx, setCatIdx] = useState(0);
@@ -95,14 +99,16 @@ export default function ShopFront({ theme }: { theme: ShopTheme }) {
   const [checkoutState, setCheckoutState] = useState<{ busy: boolean; error?: string }>({ busy: false });
   const [announce, setAnnounce] = useState('');
   const basket = useBasket(theme.id);
-  const [showSwipeHint, setShowSwipeHint] = useState(() => {
-    try {
-      return localStorage.getItem(HINT_KEY) !== '1';
-    } catch {
-      return true;
-    }
-  });
+  const [showSwipeHint, setShowSwipeHint] = useState(true);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(HINT_KEY) === '1') setShowSwipeHint(false);
+    } catch {
+      /* private mode */
+    }
+  }, []);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -397,9 +403,24 @@ export default function ShopFront({ theme }: { theme: ShopTheme }) {
     '--sf-tint': preview?.tint ?? theme.vars.accent,
   } as React.CSSProperties;
 
-  const gesture = finePointer ? 'Scroll down' : 'Swipe up';
+  const gesture = (
+    <>
+      <span className="sf-gesture-swipe">Swipe up</span>
+      <span className="sf-gesture-scroll">Scroll down</span>
+    </>
+  );
   const hint =
-    level === 0 ? `${gesture} ${theme.copy.categoryHint}` : level === 1 ? `${gesture} ${theme.copy.productHint}` : theme.copy.variantHint;
+    level === 0 ? (
+      <>
+        {gesture} {theme.copy.categoryHint}
+      </>
+    ) : level === 1 ? (
+      <>
+        {gesture} {theme.copy.productHint}
+      </>
+    ) : (
+      theme.copy.variantHint
+    );
 
   return (
     <div
@@ -517,7 +538,8 @@ export default function ShopFront({ theme }: { theme: ShopTheme }) {
         {showSwipeHint && level < 2 ? (
           <span className="sf-swipe-hint" aria-hidden="true">
             <span className="sf-swipe-hint-arrows">⌃<br />⌃</span>
-            {finePointer ? 'Scroll down' : 'Swipe up'}
+            <span className="sf-gesture-swipe">Swipe up</span>
+            <span className="sf-gesture-scroll">Scroll down</span>
           </span>
         ) : null}
       </nav>

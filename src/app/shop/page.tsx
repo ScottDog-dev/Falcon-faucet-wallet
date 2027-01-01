@@ -2,6 +2,7 @@
 import type { Metadata } from 'next'
 import { pageMeta } from '@/lib/seo'
 import { SHOP_OG_IMAGE } from '@/lib/shop/promo'
+import { loadShopCatalogue } from './catalogue'
 import ShopClient from './ShopClient'
 
 const SHOP_TITLE = 'Merch shop'
@@ -16,7 +17,10 @@ export const metadata: Metadata = {
   twitter: { ...base.twitter, images: [ogImage] },
 }
 
+export const dynamic = 'force-dynamic'
+
 /** falcon-fpl.com/shop — Falcon-themed three-wheel merch shop (Shopify Storefront API via /api/shop). */
-export default function ShopPage() {
-  return <ShopClient />
+export default async function ShopPage() {
+  const initialCatalogue = await loadShopCatalogue()
+  return <ShopClient initialCatalogue={initialCatalogue} />
 }

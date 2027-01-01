@@ -19,23 +19,28 @@ const MAX_QTY = 20;
 /** Basket kept in localStorage per theme; turned into a Shopify cart only at checkout. */
 export function useBasket(themeId: string) {
   const key = `bt-shop-basket:${themeId}`;
-  const [lines, setLines] = useState<BasketLine[]>(() => {
+  const [lines, setLines] = useState<BasketLine[]>([]);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
     try {
       const raw = localStorage.getItem(key);
       const parsed = raw ? (JSON.parse(raw) as BasketLine[]) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      setLines(Array.isArray(parsed) ? parsed : []);
     } catch {
-      return [];
+      setLines([]);
     }
-  });
+    setReady(true);
+  }, [key]);
 
   useEffect(() => {
+    if (!ready) return;
     try {
       localStorage.setItem(key, JSON.stringify(lines));
     } catch {
       /* storage full / private mode: basket still works in memory */
     }
-  }, [key, lines]);
+  }, [key, lines, ready]);
 
   const add = useCallback((line: Omit<BasketLine, 'quantity'>, qty = 1) => {
     setLines((prev) => {
